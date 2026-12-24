@@ -2,7 +2,8 @@
 #pragma once
 
 /// @file
-/// @brief Separable 2-D B-spline evaluation (value and gradient) from a coefficient array.
+/// @brief Separable 2-D B-spline evaluation (value, gradient and %Hessian) from a coefficient
+/// array.
 ///
 /// The interpolated function is
 /// \f$f(x, y) = \sum_{i,j} c_{i,j}\, \beta^n(x - i)\, \beta^n(y - j)\f$ where only the
@@ -22,10 +23,14 @@
 
 namespace bsi {
 
+/// @addtogroup evaluation
+/// @{
+
 /// @brief Padding (cells per side) a coefficient array needs for degree `Degree`.
 ///
-/// The support of the interpolation window around a folded coordinate in
-/// \f$[0, n-1]\f$ reaches at most \f$\lfloor n/2 \rfloor + 1\f$ cells beyond the image.
+/// For an image of \f$N\f$ samples along an axis, the interpolation window around a folded
+/// coordinate in \f$[0, N-1]\f$ reaches at most \f$\lfloor n/2 \rfloor + 1\f$ cells beyond the
+/// image.
 /// @tparam Degree Spline degree \f$n\f$.
 template <int Degree>
 inline constexpr std::ptrdiff_t required_pad = Degree / 2 + 1;
@@ -166,7 +171,7 @@ BSI_HOST_DEVICE inline ValueAndGradient<T> evaluate_with_gradient(CoeffView<cons
     return ValueAndGradient<T>{value, fx.sign * sum_dx, fy.sign * sum_dy};
 }
 
-/// @brief Evaluate the interpolated value, gradient and Hessian at \f$(x, y)\f$.
+/// @brief Evaluate the interpolated value, gradient and %Hessian at \f$(x, y)\f$.
 ///
 /// Extends `evaluate_with_gradient` with the second derivatives. With \f$r_l\f$, \f$r'_l\f$
 /// and \f$r''_l\f$ the row sums of the weights and of their first and second derivatives
@@ -176,7 +181,7 @@ BSI_HOST_DEVICE inline ValueAndGradient<T> evaluate_with_gradient(CoeffView<cons
 /// orientations (second derivatives along one axis are even under the mirror fold). The
 /// returned `value`, `dx` and `dy` are bit-identical to `evaluate_with_gradient`.
 ///
-/// For degrees 0 to 2 the Hessian is exact for the piecewise representation: 0 for degree 0;
+/// For degrees 0 to 2 the %Hessian is exact for the piecewise representation: 0 for degree 0;
 /// for degree 1 (bilinear) \f$\partial_{xx} = \partial_{yy} = 0\f$ and \f$\partial_{xy}\f$ is
 /// piecewise constant and generally non-zero; piecewise constant for degree 2 (right
 /// derivative at the knots, in folded coordinates). Degrees >= 3 give a continuous Hessian.
@@ -231,5 +236,7 @@ BSI_HOST_DEVICE inline ValueGradientHessian<T> evaluate_with_hessian(CoeffView<c
     return ValueGradientHessian<T>{
         value, fx.sign * sum_dx, fy.sign * sum_dy, sum_dxx, fx.sign * fy.sign * sum_dxy, sum_dyy};
 }
+
+/// @}
 
 }  // namespace bsi

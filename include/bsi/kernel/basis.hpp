@@ -19,6 +19,9 @@
 
 namespace bsi {
 
+/// @addtogroup basis
+/// @{
+
 namespace detail {
 
 /// @brief Compile-time validation of the (scalar type, degree) template pair.
@@ -378,5 +381,7 @@ BSI_HOST_DEVICE inline std::ptrdiff_t weights_and_second_derivatives(T x, T* w, 
         return first_index<T, Degree>(x);
     }
 }
+
+/// @}
 
 }  // namespace bsi

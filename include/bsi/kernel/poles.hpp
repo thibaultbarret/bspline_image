@@ -16,6 +16,9 @@
 
 namespace bsi {
 
+/// @addtogroup prefilter
+/// @{
+
 /// @brief Number of poles \f$\lfloor n/2 \rfloor\f$ of the degree-\f$n\f$ interpolation filter.
 /// @tparam Degree Spline degree \f$n\f$ in [0, 7]. Degrees 0 and 1 have no poles
 ///         (the samples already are the coefficients).
@@ -60,5 +63,7 @@ BSI_HOST_DEVICE constexpr double pole(int i) noexcept {
         return 0.0;
     }
 }
+
+/// @}
 
 }  // namespace bsi

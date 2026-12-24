@@ -24,6 +24,9 @@
 
 namespace bsi {
 
+/// @addtogroup prefilter
+/// @{
+
 namespace detail {
 
 /// Machine epsilon of `double`, as a literal (no `<limits>` in layer 0).
@@ -148,5 +151,7 @@ template <int Degree>
 BSI_HOST_DEVICE void prefilter_line(double* c, std::ptrdiff_t n, std::ptrdiff_t step) noexcept {
     prefilter_columns<Degree>(c, 1, n, step);
 }
+
+/// @}
 
 }  // namespace bsi

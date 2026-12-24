@@ -5,6 +5,7 @@
 /// @brief Compile-time configuration macros and library-wide constants.
 
 /// @def BSI_HOST_DEVICE
+/// @ingroup kernel
 /// @brief Function qualifier making a function callable from host and device code.
 ///
 /// Expands to nothing for plain C++ compilers, and to `__host__ __device__`
@@ -20,6 +21,7 @@
 namespace bsi {
 
 /// @brief Highest supported spline degree.
+/// @ingroup images
 inline constexpr int max_degree = 7;
 
 }  // namespace bsi

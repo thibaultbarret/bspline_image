@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Modules of the API reference and pages of the example programs. The headers join the modules
+// with @addtogroup.
+
+/// @defgroup images Interpolated images
+/// @brief Start here: objects that own the coefficients of an image and evaluate it.
+///
+/// - `bsi::BSplineImage`: degree known at compile time, the fastest to call point by point.
+/// - `bsi::AnyBSplineImage`: degree known at run time only; same methods.
+///
+/// Host only. Both evaluate the same function and return the same values.
+
+/// @defgroup types Views and result types
+/// @brief Plain structures passed to and returned by every layer.
+
+/// @defgroup kernel Kernels
+/// @brief Free functions on plain views, usable on host and device (CUDA, HIP).
+///
+/// They allocate nothing, throw nothing and do not check their preconditions. Most users only
+/// need @ref images; the kernels are for device code and for custom loops.
+/// @snippet quickstart.cpp kernel
+
+/// @defgroup evaluation Evaluation
+/// @ingroup kernel
+/// @brief Value, gradient and %Hessian at one point, from prefiltered coefficients.
+
+/// @defgroup basis B-spline basis and weights
+/// @ingroup kernel
+/// @brief The basis function, and the 1-D weights an evaluation is made of.
+
+/// @defgroup prefilter Prefilter
+/// @ingroup kernel
+/// @brief From samples to coefficients.
+
+/// @defgroup mirror Mirror boundaries
+/// @ingroup kernel
+/// @brief Extension of the image by symmetry about its first and last pixels.
+
+/// @example quickstart.cpp
+/// Shortest use of each layer.
+
+/// @example synthetic_image.cpp
+/// Generation of a deformed image from a reference one.
+
+/// @example dic_visit.cpp
+/// Evaluation of a DIC subset with a runtime degree dispatched only once.
+
+/// @example dic_parallel_subsets.cpp
+/// Displacement of many subsets, solved in parallel on one shared interpolator.

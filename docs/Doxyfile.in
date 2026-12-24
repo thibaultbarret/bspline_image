@@ -7,9 +7,10 @@ PROJECT_BRIEF          = "Header-only C++20 B-spline image interpolation"
 OUTPUT_DIRECTORY       = "@CMAKE_BINARY_DIR@/docs/extra"
 HTML_OUTPUT            = api
 
-INPUT                  = "@PROJECT_SOURCE_DIR@/include/bsi" "@PROJECT_SOURCE_DIR@/docs/api_mainpage.md"
+INPUT                  = "@PROJECT_SOURCE_DIR@/include/bsi" "@PROJECT_SOURCE_DIR@/docs/api_mainpage.md" "@PROJECT_SOURCE_DIR@/docs/api_groups.dox"
+EXAMPLE_PATH           = "@PROJECT_SOURCE_DIR@/examples"
 USE_MDFILE_AS_MAINPAGE = "@PROJECT_SOURCE_DIR@/docs/api_mainpage.md"
-FILE_PATTERNS          = *.hpp *.md
+FILE_PATTERNS          = *.hpp *.md *.dox
 RECURSIVE              = YES
 STRIP_FROM_PATH        = "@PROJECT_SOURCE_DIR@"
 STRIP_FROM_INC_PATH    = "@PROJECT_SOURCE_DIR@/include"
@@ -18,9 +19,11 @@ PREDEFINED             = BSI_HOST_DEVICE=
 
 EXTRACT_ALL            = NO
 MARKDOWN_SUPPORT       = YES
+BUILTIN_STL_SUPPORT    = YES
 JAVADOC_AUTOBRIEF      = NO
 
 GENERATE_HTML          = YES
+GENERATE_TREEVIEW      = YES
 GENERATE_TAGFILE       = "@CMAKE_BINARY_DIR@/docs/bsi.tag"
 GENERATE_LATEX         = NO
 USE_MATHJAX            = YES
