@@ -100,4 +100,48 @@ TYPED_TEST(Prefilter, SingleSampleUnchanged) {
     EXPECT_EQ(c, 3.25);
 }
 
+TYPED_TEST(Prefilter, ColumnsMatchLineByLine) {
+    constexpr int D = TestFixture::degree;
+    constexpr double guard = -7.0;
+    constexpr std::ptrdiff_t gap = 3;  // cells between rows that must not be touched
+    for (const std::ptrdiff_t width : {1, 2, 7, 33}) {
+        // From 1 to 100 rows: both branches of the causal initialisation are exercised.
+        for (const std::ptrdiff_t height : {1, 2, 3, 4, 5, 20, 40, 100}) {
+            const std::ptrdiff_t stride = width + gap;
+            std::vector<double> block(static_cast<std::size_t>(stride * height), guard);
+            for (std::ptrdiff_t j = 0; j < height; ++j) {
+                for (std::ptrdiff_t i = 0; i < width; ++i) {
+                    block[static_cast<std::size_t>(j * stride + i)] = smooth_pixel(i, j);
+                }
+            }
+            bsi::prefilter_columns<D>(block.data(), width, height, stride);
+            for (std::ptrdiff_t i = 0; i < width; ++i) {
+                std::vector<double> line(static_cast<std::size_t>(height));
+                for (std::ptrdiff_t j = 0; j < height; ++j) {
+                    line[static_cast<std::size_t>(j)] = smooth_pixel(i, j);
+                }
+                bsi::prefilter_line<D>(line.data(), height, 1);
+                for (std::ptrdiff_t j = 0; j < height; ++j) {
+                    ASSERT_NEAR(block[static_cast<std::size_t>(j * stride + i)],
+                                line[static_cast<std::size_t>(j)], 1e-11)
+                        << "width=" << width << " height=" << height << " i=" << i << " j=" << j;
+                }
+            }
+            for (std::ptrdiff_t j = 0; j < height; ++j) {
+                for (std::ptrdiff_t i = width; i < stride; ++i) {
+                    ASSERT_EQ(block[static_cast<std::size_t>(j * stride + i)], guard);
+                }
+            }
+        }
+    }
+}
+
+TYPED_TEST(Prefilter, ColumnsOfAnEmptyBlockAreANoOp) {
+    constexpr int D = TestFixture::degree;
+    double c = 3.25;
+    bsi::prefilter_columns<D>(&c, 0, 5, 1);
+    bsi::prefilter_columns<D>(&c, 1, 0, 1);
+    EXPECT_EQ(c, 3.25);
+}
+
 }  // namespace

@@ -254,9 +254,7 @@ private:
         for (std::ptrdiff_t j = 0; j < height_; ++j) {
             prefilter_line<Degree>(work.data() + j * width_, width_, 1);
         }
-        for (std::ptrdiff_t i = 0; i < width_; ++i) {
-            prefilter_line<Degree>(work.data() + i, height_, width_);
-        }
+        prefilter_columns<Degree>(work.data(), width_, height_, width_);
 
         storage_.assign(static_cast<std::size_t>(stride * (height_ + 2 * pad)), T(0));
         const CoeffView<T> view{storage_.data() + pad * stride + pad, width_, height_, stride, pad};
