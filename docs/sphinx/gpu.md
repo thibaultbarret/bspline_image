@@ -7,6 +7,10 @@ plain views and scalars, allocate nothing, and are qualified with `BSI_HOST_DEVI
 expands to `__host__ __device__` under CUDA (`__CUDACC__`) or HIP (`__HIPCC__`) and to
 nothing otherwise.
 
+CI compiles every kernel, for every degree in `float` and `double`, with `nvcc` (CUDA 12.0) and
+`hipcc` (HIP 5.7); see `tests/gpu/compile_kernels.cu`. The kernels are not *executed* on a GPU
+in CI: check the results on your own device.
+
 ## Functions to reuse
 
 - {bsi}`bsi::evaluate` and {bsi}`bsi::evaluate_with_gradient`: full 2-D value, or value and gradient,
@@ -37,6 +41,7 @@ so the device code needs no border handling beyond `fold_mirror`, which `evaluat
 
 ## The prefilter stays on the host
 
-The prefilter ({bsi}`bsi::prefilter_line`) is a recursion that is sequential along each line.
+The prefilter ({bsi}`bsi::prefilter_line` along rows, {bsi}`bsi::prefilter_columns` along columns)
+is a recursion that is sequential along each line.
 In v1 it runs on the host, inside the {bsi}`bsi::BSplineImage` constructor, always in `double`.
 Only the evaluation, which is independent per point, is meant for the device.

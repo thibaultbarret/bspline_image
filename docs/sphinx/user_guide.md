@@ -76,7 +76,8 @@ The point methods are `value`, `gradient`, `value_and_gradient`, `hessian` and
 `value_gradient_hessian`. The batch methods are `values`, `gradients`,
 `values_and_gradients`, `hessians` and `values_gradients_hessians`; in Python `xs` and
 `ys` may have any shape, provided it is identical for both. In C++ the batch methods take
-`std::span`s of identical length. Values match SciPy: `s.values(xs, ys)` equals
+`std::span`s of identical length and throw `std::invalid_argument` otherwise, before writing
+anything. Values match SciPy: `s.values(xs, ys)` equals
 `scipy.ndimage.map_coordinates(img, [ys, xs], order=degree, mode='mirror')` for degrees 0
 to 5.
 
@@ -148,8 +149,10 @@ DIC.
 
 The window grows as $(n+1)^2$ coefficients, so cost rises with the degree. See
 [`bench/RESULTS.md`](https://github.com/thibaultbarret/bspline_image/blob/main/bench/RESULTS.md) for measured numbers: per-point time roughly doubles from degree 3 to
-degree 5 and rises again towards degree 7, while degree 1 is the cheapest. Prefiltering
-is paid once per image, so it is negligible compared with millions of evaluations. The
+degree 5 and rises again towards degree 7, while degree 1 is the cheapest. Building the
+interpolator, prefilter included, is paid once per image: about 90 ms for a 2048 x 2048 image at
+degree 5, the cost of evaluating values and gradients at about 1.4 million points on the same
+machine. The
 numbers in [`bench/RESULTS.md`](https://github.com/thibaultbarret/bspline_image/blob/main/bench/RESULTS.md) come from one noisy laptop; treat them qualitatively.
 
 ### The visit pattern
