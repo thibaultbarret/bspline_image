@@ -14,13 +14,14 @@ concurrency:
 
 jobs:
   build-test:
-    name: ${{ matrix.name }} ${{ matrix.build_type }}
-    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.config.name }} ${{ matrix.build_type }}
+    runs-on: ${{ matrix.config.os }}
     strategy:
       fail-fast: false
       matrix:
         build_type: [Debug, Release]
-        include:
+        # An axis of its own: entries of `include` would overwrite one another.
+        config:
           - { name: gcc-11, os: ubuntu-22.04, cc: gcc-11, cxx: g++-11, packages: "gcc-11 g++-11 ninja-build" }
           - { name: clang-14, os: ubuntu-22.04, cc: clang-14, cxx: clang++-14, packages: "clang-14 ninja-build" }
           - { name: gcc-14, os: ubuntu-24.04, cc: gcc-14, cxx: g++-14, packages: "gcc-14 g++-14 ninja-build" }
@@ -34,9 +35,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ${{ matrix.packages }}
-          echo "CC=${{ matrix.cc }}" >> "$GITHUB_ENV"
-          echo "CXX=${{ matrix.cxx }}" >> "$GITHUB_ENV"
+          sudo apt-get install -y ${{ matrix.config.packages }}
+          echo "CC=${{ matrix.config.cc }}" >> "$GITHUB_ENV"
+          echo "CXX=${{ matrix.config.cxx }}" >> "$GITHUB_ENV"
 
       - name: Install Ninja (macOS)
         if: runner.os == 'macOS'
@@ -168,19 +169,52 @@ jobs:
           "$exe"
 
   python:
-    name: python bindings
-    runs-on: ubuntu-24.04
+    name: python bindings (${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+        python: ["3.9", "3.12", "3.14"]  # oldest supported, documentation build, newest
+        include:
+          - { os: macos-14, python: "3.12" }
+          - { os: windows-2022, python: "3.12" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: Install test dependencies
-        run: pip install numpy pytest scipy
+        run: python -m pip install numpy pytest scipy
       - name: Build and install the module
-        run: pip install .
+        run: python -m pip install .
       - name: Test
         run: python -m pytest python/tests -q
+
+  gpu-compile:
+    name: GPU kernels compile (${{ matrix.toolkit }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Compile only: the runners have no GPU. Warnings are errors because nvcc merely warns
+        # when device code calls a host function.
+        include:
+          - toolkit: CUDA
+            packages: nvidia-cuda-toolkit g++-12
+            compile: nvcc -std=c++20 -ccbin g++-12 -Werror all-warnings
+          - toolkit: HIP
+            packages: hipcc libamdhip64-dev rocm-device-libs-17
+            compile: hipcc -std=c++20 -Wall -Werror --offload-arch=gfx90a -x hip
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolkit
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ${{ matrix.packages }}
+      - name: Compile every kernel for every degree
+        run: ${{ matrix.compile }} -Iinclude -c tests/gpu/compile_kernels.cu -o kernels.o
 
   format:
     name: clang-format
