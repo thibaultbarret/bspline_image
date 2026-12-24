@@ -26,7 +26,7 @@ jobs:
           - { name: clang-14, os: ubuntu-22.04, cc: clang-14, cxx: clang++-14, packages: "clang-14 ninja-build" }
           - { name: gcc-14, os: ubuntu-24.04, cc: gcc-14, cxx: g++-14, packages: "gcc-14 g++-14 ninja-build" }
           - { name: clang-18, os: ubuntu-24.04, cc: clang-18, cxx: clang++-18, packages: "clang-18 ninja-build" }
-          - { name: apple-clang, os: macos-14 }
+          - { name: apple-clang, os: macos-15 }
           - { name: msvc, os: windows-2022 }
     steps:
       - uses: actions/checkout@v4
@@ -177,7 +177,7 @@ jobs:
         os: [ubuntu-24.04]
         python: ["3.9", "3.12", "3.14"]  # oldest supported, documentation build, newest
         include:
-          - { os: macos-14, python: "3.12" }
+          - { os: macos-15, python: "3.12" }
           - { os: windows-2022, python: "3.12" }
     steps:
       - uses: actions/checkout@v4
