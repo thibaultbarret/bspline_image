@@ -78,7 +78,7 @@ public:
     /// @param pixels Input image; it is copied, so it need not outlive the object.
     /// @param degree Spline degree, in [0, `max_degree`].
     /// @throws std::invalid_argument If `degree` is outside [0, `max_degree`], or if the
-    ///         image is invalid (null data, empty, or stride smaller than width).
+    ///         image is invalid (null data, empty, stride smaller than width, or too large).
     template <Pixel P>
     AnyBSplineImage(ImageView<const P> pixels, int degree)
         : impl_(detail::make_impl<T>(pixels, degree)) {}
@@ -156,8 +156,9 @@ public:
     /// @param xs Horizontal coordinates.
     /// @param ys Vertical coordinates, same size as `xs`.
     /// @param out Output values, same size as `xs`.
-    void values(std::span<const T> xs, std::span<const T> ys, std::span<T> out) const noexcept {
-        std::visit([&](const auto& s) noexcept { s.values(xs, ys, out); }, impl_);
+    /// @throws std::invalid_argument If the spans do not all have the same size.
+    void values(std::span<const T> xs, std::span<const T> ys, std::span<T> out) const {
+        std::visit([&](const auto& s) { s.values(xs, ys, out); }, impl_);
     }
 
     /// @brief Evaluate the gradient at many points.
@@ -165,9 +166,10 @@ public:
     /// @param ys Vertical coordinates, same size as `xs`.
     /// @param dx Output horizontal derivatives, same size as `xs`.
     /// @param dy Output vertical derivatives, same size as `xs`.
+    /// @throws std::invalid_argument If the spans do not all have the same size.
     void gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> dx,
-                   std::span<T> dy) const noexcept {
-        std::visit([&](const auto& s) noexcept { s.gradients(xs, ys, dx, dy); }, impl_);
+                   std::span<T> dy) const {
+        std::visit([&](const auto& s) { s.gradients(xs, ys, dx, dy); }, impl_);
     }
 
     /// @brief Evaluate value and gradient at many points.
@@ -176,10 +178,10 @@ public:
     /// @param v Output values, same size as `xs`.
     /// @param dx Output horizontal derivatives, same size as `xs`.
     /// @param dy Output vertical derivatives, same size as `xs`.
+    /// @throws std::invalid_argument If the spans do not all have the same size.
     void values_and_gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> v,
-                              std::span<T> dx, std::span<T> dy) const noexcept {
-        std::visit([&](const auto& s) noexcept { s.values_and_gradients(xs, ys, v, dx, dy); },
-                   impl_);
+                              std::span<T> dx, std::span<T> dy) const {
+        std::visit([&](const auto& s) { s.values_and_gradients(xs, ys, v, dx, dy); }, impl_);
     }
 
     /// @brief Evaluate the second derivatives at many points.
@@ -188,9 +190,10 @@ public:
     /// @param dxx Output second derivatives along x, same size as `xs`.
     /// @param dxy Output mixed second derivatives, same size as `xs`.
     /// @param dyy Output second derivatives along y, same size as `xs`.
+    /// @throws std::invalid_argument If the spans do not all have the same size.
     void hessians(std::span<const T> xs, std::span<const T> ys, std::span<T> dxx, std::span<T> dxy,
-                  std::span<T> dyy) const noexcept {
-        std::visit([&](const auto& s) noexcept { s.hessians(xs, ys, dxx, dxy, dyy); }, impl_);
+                  std::span<T> dyy) const {
+        std::visit([&](const auto& s) { s.hessians(xs, ys, dxx, dxy, dyy); }, impl_);
     }
 
     /// @brief Evaluate value, gradient and Hessian at many points.
@@ -202,13 +205,12 @@ public:
     /// @param dxx Output second derivatives along x, same size as `xs`.
     /// @param dxy Output mixed second derivatives, same size as `xs`.
     /// @param dyy Output second derivatives along y, same size as `xs`.
+    /// @throws std::invalid_argument If the spans do not all have the same size.
     void values_gradients_hessians(std::span<const T> xs, std::span<const T> ys, std::span<T> v,
                                    std::span<T> dx, std::span<T> dy, std::span<T> dxx,
-                                   std::span<T> dxy, std::span<T> dyy) const noexcept {
+                                   std::span<T> dxy, std::span<T> dyy) const {
         std::visit(
-            [&](const auto& s) noexcept {
-                s.values_gradients_hessians(xs, ys, v, dx, dy, dxx, dxy, dyy);
-            },
+            [&](const auto& s) { s.values_gradients_hessians(xs, ys, v, dx, dy, dxx, dxy, dyy); },
             impl_);
     }
 
