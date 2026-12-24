@@ -4,7 +4,6 @@
 /// @file
 /// @brief Owning B-spline image interpolator with compile-time degree (layer 1, host only).
 
-#include <cassert>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -46,8 +45,8 @@ public:
     /// Prefiltering is always carried out in `double`, whatever `T` is.
     /// @tparam P Pixel type (`uint8_t`, `uint16_t`, `float` or `double`).
     /// @param pixels Input image; it is copied, so it need not outlive the object.
-    /// @throws std::invalid_argument If `data` is null, `width < 1`, `height < 1`
-    ///         or `stride < width`.
+    /// @throws std::invalid_argument If `data` is null, `width < 1`, `height < 1`,
+    ///         `stride < width`, or the dimensions are too large to be addressed.
     template <Pixel P>
     explicit BSplineImage(ImageView<const P> pixels)
         : width_(pixels.width), height_(pixels.height) {
@@ -59,6 +58,9 @@ public:
         }
         if (pixels.stride < pixels.width) {
             throw std::invalid_argument("BSplineImage: stride must be at least width");
+        }
+        if (!storage_size_fits(pixels.width, pixels.height)) {
+            throw std::invalid_argument("BSplineImage: image dimensions are too large");
         }
         build(pixels);
     }
@@ -132,9 +134,10 @@ public:
     /// @param xs Column coordinates.
     /// @param ys Row coordinates.
     /// @param out Output values.
-    /// @pre `xs`, `ys` and `out` have the same size (checked by `assert` in debug builds).
-    void values(std::span<const T> xs, std::span<const T> ys, std::span<T> out) const noexcept {
-        assert(xs.size() == ys.size() && xs.size() == out.size());
+    /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
+    ///         written in that case.
+    void values(std::span<const T> xs, std::span<const T> ys, std::span<T> out) const {
+        require_same_size(xs.size(), ys, out);
         const auto c = coefficients();
         for (std::size_t k = 0; k < xs.size(); ++k) {
             out[k] = evaluate<T, Degree>(c, xs[k], ys[k]);
@@ -146,10 +149,11 @@ public:
     /// @param ys Row coordinates.
     /// @param dx Output x derivatives.
     /// @param dy Output y derivatives.
-    /// @pre All spans have the same size (checked by `assert` in debug builds).
+    /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
+    ///         written in that case.
     void gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> dx,
-                   std::span<T> dy) const noexcept {
-        assert(xs.size() == ys.size() && xs.size() == dx.size() && xs.size() == dy.size());
+                   std::span<T> dy) const {
+        require_same_size(xs.size(), ys, dx, dy);
         const auto c = coefficients();
         for (std::size_t k = 0; k < xs.size(); ++k) {
             const auto vg = evaluate_with_gradient<T, Degree>(c, xs[k], ys[k]);
@@ -164,11 +168,11 @@ public:
     /// @param v Output values.
     /// @param dx Output x derivatives.
     /// @param dy Output y derivatives.
-    /// @pre All spans have the same size (checked by `assert` in debug builds).
+    /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
+    ///         written in that case.
     void values_and_gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> v,
-                              std::span<T> dx, std::span<T> dy) const noexcept {
-        assert(xs.size() == ys.size() && xs.size() == v.size() && xs.size() == dx.size() &&
-               xs.size() == dy.size());
+                              std::span<T> dx, std::span<T> dy) const {
+        require_same_size(xs.size(), ys, v, dx, dy);
         const auto c = coefficients();
         for (std::size_t k = 0; k < xs.size(); ++k) {
             const auto vg = evaluate_with_gradient<T, Degree>(c, xs[k], ys[k]);
@@ -184,11 +188,11 @@ public:
     /// @param dxx Output second derivatives along x.
     /// @param dxy Output mixed second derivatives.
     /// @param dyy Output second derivatives along y.
-    /// @pre All spans have the same size (checked by `assert` in debug builds).
+    /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
+    ///         written in that case.
     void hessians(std::span<const T> xs, std::span<const T> ys, std::span<T> dxx, std::span<T> dxy,
-                  std::span<T> dyy) const noexcept {
-        assert(xs.size() == ys.size() && xs.size() == dxx.size() && xs.size() == dxy.size() &&
-               xs.size() == dyy.size());
+                  std::span<T> dyy) const {
+        require_same_size(xs.size(), ys, dxx, dxy, dyy);
         const auto c = coefficients();
         for (std::size_t k = 0; k < xs.size(); ++k) {
             const auto r = evaluate_with_hessian<T, Degree>(c, xs[k], ys[k]);
@@ -207,13 +211,12 @@ public:
     /// @param dxx Output second derivatives along x.
     /// @param dxy Output mixed second derivatives.
     /// @param dyy Output second derivatives along y.
-    /// @pre All spans have the same size (checked by `assert` in debug builds).
+    /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
+    ///         written in that case.
     void values_gradients_hessians(std::span<const T> xs, std::span<const T> ys, std::span<T> v,
                                    std::span<T> dx, std::span<T> dy, std::span<T> dxx,
-                                   std::span<T> dxy, std::span<T> dyy) const noexcept {
-        assert(xs.size() == ys.size() && xs.size() == v.size() && xs.size() == dx.size() &&
-               xs.size() == dy.size() && xs.size() == dxx.size() && xs.size() == dxy.size() &&
-               xs.size() == dyy.size());
+                                   std::span<T> dxy, std::span<T> dyy) const {
+        require_same_size(xs.size(), ys, v, dx, dy, dxx, dxy, dyy);
         const auto c = coefficients();
         for (std::size_t k = 0; k < xs.size(); ++k) {
             const auto r = evaluate_with_hessian<T, Degree>(c, xs[k], ys[k]);
@@ -239,6 +242,22 @@ public:
     }
 
 private:
+    /// Whether the padded storage, in bytes of `double`, is representable by `std::ptrdiff_t`.
+    static constexpr bool storage_size_fits(std::ptrdiff_t width, std::ptrdiff_t height) noexcept {
+        constexpr std::ptrdiff_t border = 2 * required_pad<Degree>;
+        constexpr std::ptrdiff_t max_count =
+            PTRDIFF_MAX / static_cast<std::ptrdiff_t>(sizeof(double));
+        return width <= max_count - border && height <= max_count - border &&
+               width + border <= max_count / (height + border);
+    }
+
+    template <class... Spans>
+    static void require_same_size(std::size_t n, const Spans&... spans) {
+        if (((spans.size() != n) || ...)) {
+            throw std::invalid_argument("BSplineImage: all spans must have the same size");
+        }
+    }
+
     template <class P>
     void build(ImageView<const P> pixels) {
         constexpr std::ptrdiff_t pad = required_pad<Degree>;
@@ -254,9 +273,7 @@ private:
         for (std::ptrdiff_t j = 0; j < height_; ++j) {
             prefilter_line<Degree>(work.data() + j * width_, width_, 1);
         }
-        for (std::ptrdiff_t i = 0; i < width_; ++i) {
-            prefilter_line<Degree>(work.data() + i, height_, width_);
-        }
+        prefilter_columns<Degree>(work.data(), width_, height_, width_);
 
         storage_.assign(static_cast<std::size_t>(stride * (height_ + 2 * pad)), T(0));
         const CoeffView<T> view{storage_.data() + pad * stride + pad, width_, height_, stride, pad};

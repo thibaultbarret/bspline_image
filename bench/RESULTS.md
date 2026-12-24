@@ -100,3 +100,40 @@ Reading: for degree 5, the full value + gradient + Hessian costs about 1.4-1.6x
 facade-vs-core cells deviate by -25 % to +38 % (for example degree 3 double `vgh` and degree 7
 double `vg`), which is consistent with the run-to-run noise seen in the visit overhead check
 above. No systematic facade overhead is claimed.
+
+## v3 column prefilter and batch evaluation (2026-12-24)
+
+The columns are now prefiltered all together, one row at a time (`prefilter_columns`), instead of
+one strided column after the other. Same machine as above, but Apple clang 21.0.0 with
+`-O3 -DNDEBUG`. Construction of a `BSplineImage<double, D>` from a `float` image, before and after,
+alternating both versions in the same process (minimum of 9 passes):
+
+| degree | image | before (ms) | after (ms) | speed-up |
+|---|---|---|---|---|
+| 3 | 2048x2048 | 98.4 | 59.2 | 1.66 |
+| 5 | 2048x2048 | 151.5 | 94.6 | 1.60 |
+| 7 | 2048x2048 | 206.4 | 123.3 | 1.67 |
+| 5 | 4096x3000 | 533.8 | 266.0 | 2.01 |
+| 5 | 512x512 | 7.8 | 4.2 | 1.87 |
+| 5 | 64x64 | 0.094 | 0.077 | 1.22 |
+| 5 | 4x100000 | 16.8 | 17.6 | 0.95 |
+| 5 | 1x100000 | 1.6 | 2.0 | 0.81 |
+
+Only images a few pixels wide gain nothing. The coefficients are bit-identical, except at degree 7
+in this build without hardware FMA, where a constant is rounded differently by the compiler
+(identical with `-ffp-contract=off` or `-march=native`); the error against an extended-precision
+reference is unchanged.
+
+The bench now also reports construction and the batch methods, on 1000 subsets of 31x31 points
+under a heterogeneous displacement field (2048x2048 image, minimum of 5 passes, single run):
+
+| degree | type | construction (ms) | values (ns/point) | values_and_gradients (ns/point) | values_gradients_hessians (ns/point) |
+|---|---|---|---|---|---|
+| 1 | float | 14.9 | 8.45 | 10.19 | 19.61 |
+| 1 | double | 20.0 | 10.51 | 10.87 | 14.88 |
+| 3 | float | 56.5 | 20.70 | 34.60 | 32.46 |
+| 3 | double | 59.6 | 25.28 | 26.64 | 41.78 |
+| 5 | float | 95.5 | 43.99 | 73.41 | 101.45 |
+| 5 | double | 90.0 | 45.12 | 62.45 | 107.76 |
+| 7 | float | 117.9 | 73.57 | 131.65 | 171.96 |
+| 7 | double | 123.2 | 74.90 | 80.39 | 186.27 |

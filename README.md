@@ -14,7 +14,8 @@ gradient are evaluated millions of times.
 - Mirror boundary conditions (same as SciPy `mode='mirror'`).
 - No dependency beyond the C++20 standard library; header-only.
 - GPU-ready kernels: the lowest layer is allocation-free, exception-free and annotated
-  `BSI_HOST_DEVICE`, so it can be reused in CUDA/HIP/SYCL device code.
+  `BSI_HOST_DEVICE`, so it can be reused in CUDA/HIP device code. CI compiles every kernel with
+  `nvcc` and `hipcc`; it does not run them, for lack of a GPU.
 
 
 ## Integration
@@ -59,7 +60,8 @@ Pixel (i, j) sits at coordinate (x = i, y = j). Second derivatives (`hessian`,
 `value_gradient_hessian` and their batch forms `hessians`, `values_gradients_hessians`) are
 exact for degrees 0 to 2 but of limited use there (degree 1 has dxx = dyy = 0 and a piecewise
 constant dxy); use degree 3 or more,
-and 5 for a full Newton iteration. Supported pixel types are `std::uint8_t`,
+and 5 for a full Newton iteration. The batch forms throw `std::invalid_argument` if their spans
+do not all have the same size. Supported pixel types are `std::uint8_t`,
 `std::uint16_t`, `float` and `double`. For a degree chosen at run time, use
 `bsi::AnyBSplineImage<T>(view, degree)`; in hot loops, dispatch once with its `visit()`
 method.
@@ -159,7 +161,8 @@ git ls-files '*.hpp' '*.cpp' | xargs build/fmt-venv/bin/clang-format -i
 To hide the bulk reformatting commit from `git blame`:
 `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
-Examples are built by default (`build/examples/synthetic_image`, `build/examples/dic_visit`).
+Examples are built by default (`build/examples/synthetic_image`, `build/examples/dic_visit`,
+`build/examples/dic_parallel_subsets`).
 A Release benchmark is available as `bsi_bench`; see `bench/RESULTS.md`.
 
 ## License

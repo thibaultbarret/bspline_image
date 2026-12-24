@@ -16,12 +16,12 @@ const std::vector<double> xs = {-3.7, -1.5, -0.5, 0.0, 0.25, 0.5, 0.999, 1.0, 2.
 template <class DegreeTag>
 class Basis : public ::testing::Test {
 public:
-    static constexpr int D = DegreeTag::value;
+    static constexpr int degree = DegreeTag::value;
 };
 TYPED_TEST_SUITE(Basis, AllDegrees);
 
 TYPED_TEST(Basis, MatchesCoxDeBoorReference) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     for (int i = -500; i <= 500; ++i) {
         const double u = i * 0.01;
         EXPECT_NEAR((bsi::bspline<double, D>(u)), reference_bspline(D, u), 1e-14) << "u=" << u;
@@ -29,7 +29,7 @@ TYPED_TEST(Basis, MatchesCoxDeBoorReference) {
 }
 
 TYPED_TEST(Basis, FloatMatchesReference) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     for (int i = -500; i <= 500; ++i) {
         const float uf = static_cast<float>(i * 0.01);
         EXPECT_NEAR(static_cast<double>(bsi::bspline<float, D>(uf)),
@@ -46,7 +46,7 @@ TEST(Basis, FirstIndexConvention) {
 }
 
 TYPED_TEST(Basis, WeightsMatchBasisAndSumToOne) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     for (const double x : xs) {
         double w[D + 1] = {};
         const std::ptrdiff_t i0 = bsi::weights<double, D>(x, w);
@@ -62,7 +62,7 @@ TYPED_TEST(Basis, WeightsMatchBasisAndSumToOne) {
 }
 
 TYPED_TEST(Basis, DerivativesMatchFiniteDifferences) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     const double h = 1e-6;
     for (const double x : xs) {
         double w[D + 1] = {};
@@ -116,7 +116,7 @@ const std::vector<double> second_derivative_xs = {0.13, 0.37, 0.71, 2.29, -1.6};
 }
 
 TYPED_TEST(Basis, SecondDerivativesMatchFiniteDifferences) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     if constexpr (D < 2) {
         GTEST_SKIP() << "second derivative is not a function for degree < 2";
     } else {
@@ -151,7 +151,7 @@ TYPED_TEST(Basis, SecondDerivativesMatchFiniteDifferences) {
 }
 
 TYPED_TEST(Basis, SecondDerivativesSumToZero) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     for (const double x : second_derivative_xs) {
         double w[D + 1] = {};
         double dw[D + 1] = {};

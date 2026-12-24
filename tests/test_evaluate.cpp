@@ -43,12 +43,12 @@ struct PaddedCoefficients {
 template <class DegreeTag>
 class Evaluate : public ::testing::Test {
 protected:
-    static constexpr int D = DegreeTag::value;
+    static constexpr int degree = DegreeTag::value;
 };
 TYPED_TEST_SUITE(Evaluate, AllDegrees);
 
 TYPED_TEST(Evaluate, ConstantCoefficientsGiveConstant) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     PaddedCoefficients<double, D> c(16, 12, [](std::ptrdiff_t, std::ptrdiff_t) { return 3.0; });
     for (int p = 0; p < 20; ++p) {
         const double x = -9.3 + 1.37 * p;
@@ -61,7 +61,7 @@ TYPED_TEST(Evaluate, ConstantCoefficientsGiveConstant) {
 }
 
 TYPED_TEST(Evaluate, LinearCoefficientsReproduceX) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     if constexpr (D >= 1) {
         PaddedCoefficients<double, D> c(
             32, 8, [](std::ptrdiff_t i, std::ptrdiff_t) { return static_cast<double>(i); });
@@ -75,7 +75,7 @@ TYPED_TEST(Evaluate, LinearCoefficientsReproduceX) {
 }
 
 TYPED_TEST(Evaluate, MirrorSymmetryOutside) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     constexpr std::ptrdiff_t W = 16;
     PaddedCoefficients<double, D> c(W, 10, smooth_pixel);
     for (double x = 0.13; x < 14.0; x += 0.91) {
@@ -91,7 +91,7 @@ TYPED_TEST(Evaluate, MirrorSymmetryOutside) {
 }
 
 TYPED_TEST(Evaluate, MirrorSymmetryInY) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     PaddedCoefficients<double, D> c(12, 10, smooth_pixel);
     for (double y = 0.13; y < 8.0; y += 0.77) {
         const auto a = bsi::evaluate_with_gradient<double, D>(c.view, 3.9, y);
@@ -103,7 +103,7 @@ TYPED_TEST(Evaluate, MirrorSymmetryInY) {
 }
 
 TYPED_TEST(Evaluate, NonFiniteCoordinatesGiveNaN) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     PaddedCoefficients<double, D> c(8, 8, smooth_pixel);
     for (const double bad : {kNaN, kInf, -kInf}) {
         const auto rx = bsi::evaluate_with_gradient<double, D>(c.view, bad, 2.5);
@@ -119,7 +119,7 @@ TYPED_TEST(Evaluate, NonFiniteCoordinatesGiveNaN) {
 }
 
 TYPED_TEST(Evaluate, ValueMatchesValueOfEvaluateWithGradient) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     PaddedCoefficients<double, D> c(20, 15, smooth_pixel);
     for (int p = 0; p < 50; ++p) {
         const double x = -3.1 + 0.53 * p;
@@ -131,7 +131,7 @@ TYPED_TEST(Evaluate, ValueMatchesValueOfEvaluateWithGradient) {
 }
 
 TYPED_TEST(Evaluate, FloatPathMatchesDouble) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     PaddedCoefficients<float, D> cf(16, 12, smooth_pixel);
     PaddedCoefficients<double, D> cd(16, 12, smooth_pixel);
     for (int p = 0; p < 20; ++p) {
@@ -148,7 +148,7 @@ TYPED_TEST(Evaluate, FloatPathMatchesDouble) {
 }
 
 TYPED_TEST(Evaluate, ValueAndGradientOfHessianBitIdentical) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     PaddedCoefficients<double, D> c(20, 15, smooth_pixel);
     for (int p = 0; p < 50; ++p) {
         const double x = -3.1 + 0.53 * p;
@@ -162,7 +162,7 @@ TYPED_TEST(Evaluate, ValueAndGradientOfHessianBitIdentical) {
 }
 
 TYPED_TEST(Evaluate, HessianMatchesFiniteDifferencesOfGradient) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     if constexpr (D < 3) {
         GTEST_SKIP() << "Hessian is piecewise constant or zero for degree < 3";
     } else {
@@ -190,7 +190,7 @@ TYPED_TEST(Evaluate, HessianMatchesFiniteDifferencesOfGradient) {
 }
 
 TYPED_TEST(Evaluate, HessianMirrorSymmetry) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     constexpr std::ptrdiff_t W = 16;
     constexpr std::ptrdiff_t H = 10;
     PaddedCoefficients<double, D> c(W, H, smooth_pixel);
@@ -219,7 +219,7 @@ TYPED_TEST(Evaluate, HessianMirrorSymmetry) {
 }
 
 TYPED_TEST(Evaluate, HessianContinuousAcrossKnots) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     if constexpr (D < 3) {
         GTEST_SKIP() << "Hessian is discontinuous or zero for degree < 3";
     } else {
@@ -237,7 +237,7 @@ TYPED_TEST(Evaluate, HessianContinuousAcrossKnots) {
 }
 
 TYPED_TEST(Evaluate, HessianNonFiniteGivesNaN) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     PaddedCoefficients<double, D> c(8, 8, smooth_pixel);
     for (const double bad : {kNaN, kInf, -kInf}) {
         const auto rx = bsi::evaluate_with_hessian<double, D>(c.view, bad, 2.5);
@@ -254,7 +254,7 @@ TYPED_TEST(Evaluate, HessianNonFiniteGivesNaN) {
 }
 
 TYPED_TEST(Evaluate, ConstantAndLinearHaveZeroHessian) {
-    constexpr int D = TestFixture::D;
+    constexpr int D = TestFixture::degree;
     PaddedCoefficients<double, D> constant(32, 16,
                                            [](std::ptrdiff_t, std::ptrdiff_t) { return 3.0; });
     PaddedCoefficients<double, D> linear(
