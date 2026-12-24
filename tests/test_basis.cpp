@@ -163,6 +163,52 @@ TYPED_TEST(Basis, SecondDerivativesSumToZero) {
     }
 }
 
+// The three weight functions share one recursion: whatever is asked along with them, the weights
+// and the derivatives must be the same bits, and match the reference over the whole unit cell.
+template <class T, int D>
+void expect_weight_functions_agree(double tolerance) {
+    constexpr int steps = 512;  // exact in binary, includes the knots and half-integers
+    for (int i = -steps; i <= steps; ++i) {
+        const T x = static_cast<T>(i) / static_cast<T>(steps);
+        T w[D + 1] = {};
+        T w1[D + 1] = {};
+        T dw1[D + 1] = {};
+        T w2[D + 1] = {};
+        T dw2[D + 1] = {};
+        T ddw2[D + 1] = {};
+        const std::ptrdiff_t i0 = bsi::weights<T, D>(x, w);
+        ASSERT_EQ(i0, (bsi::weights_and_derivatives<T, D>(x, w1, dw1)));
+        ASSERT_EQ(i0, (bsi::weights_and_second_derivatives<T, D>(x, w2, dw2, ddw2)));
+        for (int k = 0; k <= D; ++k) {
+            const double u = static_cast<double>(x) - static_cast<double>(i0 + k);
+            ASSERT_EQ(w[k], w1[k]) << "x=" << x << " k=" << k;
+            ASSERT_EQ(w[k], w2[k]) << "x=" << x << " k=" << k;
+            ASSERT_EQ(dw1[k], dw2[k]) << "x=" << x << " k=" << k;
+            ASSERT_NEAR(static_cast<double>(w[k]), reference_bspline(D, u), tolerance)
+                << "x=" << x << " k=" << k;
+            if constexpr (D >= 2) {
+                const double dw_ref =
+                    reference_bspline(D - 1, u + 0.5) - reference_bspline(D - 1, u - 0.5);
+                ASSERT_NEAR(static_cast<double>(dw1[k]), dw_ref, tolerance)
+                    << "x=" << x << " k=" << k;
+            }
+            if constexpr (D >= 3) {
+                const double ddw_ref = reference_bspline(D - 2, u + 1.0) -
+                                       2.0 * reference_bspline(D - 2, u) +
+                                       reference_bspline(D - 2, u - 1.0);
+                ASSERT_NEAR(static_cast<double>(ddw2[k]), ddw_ref, tolerance)
+                    << "x=" << x << " k=" << k;
+            }
+        }
+    }
+}
+
+TYPED_TEST(Basis, WeightFunctionsAgreeAndMatchReference) {
+    constexpr int D = TestFixture::degree;
+    expect_weight_functions_agree<double, D>(2e-15);
+    expect_weight_functions_agree<float, D>(1e-6);
+}
+
 TEST(Basis, LowDegreeSecondDerivatives) {
     double w0[1];
     double dw0[1];

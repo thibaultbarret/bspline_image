@@ -137,3 +137,38 @@ under a heterogeneous displacement field (2048x2048 image, minimum of 5 passes, 
 | 5 | double | 90.0 | 45.12 | 62.45 | 107.76 |
 | 7 | float | 117.9 | 73.57 | 131.65 | 171.96 |
 | 7 | double | 123.2 | 74.90 | 80.39 | 186.27 |
+
+## v4 single recursion for the weights (2026-12-24)
+
+Timed on their own, the 1-D weights and derivatives cost about as much as a whole evaluation of
+values and gradients at degree 7. The weights, first and second derivatives each ran
+their own recursion, with a division at every step and a degree known only as a function argument.
+They now come from a single recursion whose loop bounds are compile-time constants, with one
+scaling by a factorial at the end.
+
+ns/point before -> after, on 500 subsets of 31x31 points under a heterogeneous displacement field
+(1024x1024 image, `-O3 -DNDEBUG`, no `-march=native`). clang 23 is the Homebrew one (minimum of 3
+runs of 9 passes); GCC 14 runs in Docker on the same machine (one run of 9 passes).
+
+| degree | type | clang 23, values + gradients | clang 23, + Hessians | GCC 14, values + gradients | GCC 14, + Hessians |
+|---|---|---|---|---|---|
+| 3 | float | 27.1 -> 32.9 | 30.0 -> 28.2 | 49.9 -> 36.7 | 97.8 -> 72.8 |
+| 3 | double | 27.6 -> 22.9 | 42.3 -> 32.1 | 40.4 -> 43.3 | 69.7 -> 71.8 |
+| 4 | float | 49.1 -> 43.2 | 51.4 -> 42.7 | 115.5 -> 54.8 | 180.0 -> 100.1 |
+| 4 | double | 48.5 -> 31.4 | 54.5 -> 50.0 | 62.0 -> 57.0 | 105.3 -> 77.3 |
+| 5 | float | 78.0 -> 61.9 | 98.3 -> 66.2 | 213.7 -> 66.8 | 258.7 -> 100.7 |
+| 5 | double | 66.5 -> 43.8 | 114.9 -> 69.3 | 128.9 -> 71.1 | 173.5 -> 107.1 |
+| 7 | float | 142.6 -> 76.5 | 186.0 -> 101.3 | 332.9 -> 86.7 | 499.7 -> 160.4 |
+| 7 | double | 87.0 -> 76.3 | 202.9 -> 114.3 | 257.7 -> 89.9 | 375.6 -> 144.1 |
+
+Reading:
+
+- The two degree 7 anomalies are gone: `float` values and gradients no longer cost much more than
+  `double`, and `-march=native` no longer slows `double` down (Apple clang 21: 91.9 ns without and
+  135.2 ns with it before, 69.8 and 70.9 ns after). They came from the weights, not from the sums.
+- One case is clearly slower: degree 3 `float` values and gradients with clang 23 (+21 %). It is not
+  with `-march=native` (23.2 -> 20.1 ns) nor with Apple clang 21 (30.6 -> 28.8 ns). With GCC 14,
+  degree 3 `double` changes by -9 to +9 % depending on the method and on `-march=native`.
+- The last bits of the results change. The largest error of the weights and derivatives against an
+  extended-precision computation, over 300,000 positions at degrees 3, 5 and 7, stays at the same
+  level: below 5e-16 in `double` and 3e-7 in `float`, before and after.

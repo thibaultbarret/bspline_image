@@ -202,29 +202,74 @@ BSI_HOST_DEVICE inline std::ptrdiff_t first_index(T x) noexcept {
 
 namespace detail {
 
-/// @brief Cardinal B-spline values on a unit grid, from the fractional part.
+/// @brief \f$n!\f$, a compile-time constant.
+BSI_HOST_DEVICE constexpr int factorial(int n) noexcept {
+    return n <= 1 ? 1 : n * factorial(n - 1);
+}
+
+/// @brief Raise cardinal B-spline values on a unit grid from degree `From` to degree `To`.
 ///
 /// With \f$M_{m+1}\f$ the cardinal B-spline of degree \f$m\f$ supported on
-/// \f$[0, m+1]\f$ (so \f$\beta^m(y) = M_{m+1}(y + \frac{m+1}{2})\f$), fills
-/// \f$v[j] = M_{m+1}(t + j)\f$ for \f$j = 0..m\f$ using the recurrence
-/// \f$M_{m+1}(s) = \frac{s\,M_m(s) + (m+1-s)\,M_m(s-1)}{m}\f$.
-/// This is the Cox-de Boor recursion specialised to a uniform grid.
+/// \f$[0, m+1]\f$ (so \f$\beta^m(y) = M_{m+1}(y + \frac{m+1}{2})\f$), `v` holds the scaled values
+/// \f$v[j] = m!\,M_{m+1}(t + j)\f$, \f$j = 0..m\f$, with \f$m\f$ = `From` on entry and `To` on
+/// exit. The recurrence is
+/// \f$m!\,M_{m+1}(s) = s\,(m-1)!\,M_m(s) + (m+1-s)\,(m-1)!\,M_m(s-1)\f$,
+/// the Cox-de Boor recursion specialised to a uniform grid; the factorial avoids its divisions.
+/// Every loop bound is a compile-time constant: with a runtime degree, compilers keep `v` in
+/// memory instead of registers.
 ///
-/// @tparam T Floating-point scalar type.
-/// @param t      Fractional position, \f$0 \le t < 1\f$.
-/// @param m      Target degree (>= 0), `v` must hold `m + 1` values.
-/// @param v      Output buffer of `m + 1` values.
-template <class T>
-BSI_HOST_DEVICE inline void cardinal_values(T t, int m, T* v) noexcept {
-    v[0] = T(1);  // degree 0: M_1(t) = 1 on [0, 1)
-    for (int d = 1; d <= m; ++d) {
-        v[d] = T(0);
-        // In place, descending j so that v[j-1] still holds the degree d-1 value.
-        for (int j = d; j >= 1; --j) {
+/// @tparam T    Floating-point scalar type.
+/// @tparam From Degree of the values on entry (>= 0).
+/// @tparam To   Degree of the values on exit (>= `From`).
+/// @param t Fractional position, \f$0 \le t < 1\f$.
+/// @param v Values, updated in place; must hold `To + 1` values.
+template <class T, int From, int To>
+BSI_HOST_DEVICE inline void raise_degree([[maybe_unused]] T t, [[maybe_unused]] T* v) noexcept {
+    if constexpr (From < To) {
+        constexpr int m = From + 1;
+        v[m] = T(0);
+        // In place, descending j so that v[j-1] still holds the degree m-1 value.
+        for (int j = m; j >= 1; --j) {
             const T s = t + T(j);
-            v[j] = mul_add(s, v[j], (T(d + 1) - s) * v[j - 1]) / T(d);
+            v[j] = mul_add(s, v[j], (T(m + 1) - s) * v[j - 1]);
         }
-        v[0] = t * v[0] / T(d);
+        v[0] = t * v[0];
+        raise_degree<T, m, To>(t, v);
+    }
+}
+
+/// @brief Weights \f$w_k = M_{n+1}(t + n - k)\f$ from the scaled values of degree `Degree`.
+template <class T, int Degree>
+BSI_HOST_DEVICE inline void weights_from_values(const T* v, T* w) noexcept {
+    constexpr T scale = T(1) / T(factorial(Degree));
+    for (int k = 0; k <= Degree; ++k) {
+        w[k] = scale * v[Degree - k];
+    }
+}
+
+/// @brief Weight derivatives from the scaled values of degree `Degree - 1`.
+template <class T, int Degree>
+BSI_HOST_DEVICE inline void derivatives_from_values(const T* v, T* dw) noexcept {
+    constexpr T scale = T(1) / T(factorial(Degree - 1));
+    for (int k = 0; k <= Degree; ++k) {
+        const int j = Degree - k;
+        // Out of range entries are 0. Scaling before the difference vectorises better (clang).
+        const T hi = (j < Degree) ? scale * v[j] : T(0);
+        const T lo = (j >= 1) ? scale * v[j - 1] : T(0);
+        dw[k] = hi - lo;
+    }
+}
+
+/// @brief Second derivatives of the weights from the scaled values of degree `Degree - 2`.
+template <class T, int Degree>
+BSI_HOST_DEVICE inline void second_derivatives_from_values(const T* v, T* ddw) noexcept {
+    constexpr T scale = T(1) / T(factorial(Degree - 2));
+    for (int k = 0; k <= Degree; ++k) {
+        const int j = Degree - k;
+        const T c0 = (j <= Degree - 2) ? v[j] : T(0);  // out of range entries are 0
+        const T c1 = (j >= 1 && j - 1 <= Degree - 2) ? v[j - 1] : T(0);
+        const T c2 = (j >= 2) ? v[j - 2] : T(0);
+        ddw[k] = scale * (c0 - T(2) * c1 + c2);
     }
 }
 
@@ -255,11 +300,9 @@ BSI_HOST_DEVICE inline std::ptrdiff_t weights(T x, T* w) noexcept {
     static_assert(detail::valid_basis_params<T, Degree>,
                   "weights: T must be floating point and 0 <= Degree <= max_degree");
     const T t = detail::fractional_position<T, Degree>(x);
-    T v[Degree + 1];
-    detail::cardinal_values(t, Degree, v);
-    for (int k = 0; k <= Degree; ++k) {
-        w[k] = v[Degree - k];
-    }
+    T v[Degree + 1] = {T(1)};  // degree 0: M_1(t) = 1 on [0, 1)
+    detail::raise_degree<T, 0, Degree>(t, v);
+    detail::weights_from_values<T, Degree>(v, w);
     return first_index<T, Degree>(x);
 }
 
@@ -282,22 +325,18 @@ BSI_HOST_DEVICE inline std::ptrdiff_t weights_and_derivatives(T x, T* w, T* dw) 
     static_assert(
         detail::valid_basis_params<T, Degree>,
         "weights_and_derivatives: T must be floating point and 0 <= Degree <= max_degree");
-    const std::ptrdiff_t i0 = weights<T, Degree>(x, w);
     if constexpr (Degree == 0) {
         dw[0] = T(0);
+        return weights<T, Degree>(x, w);
     } else {
-        // lower[j] = M_n(t + j), j = 0..n-1 (degree n-1); out of range entries are 0.
         const T t = detail::fractional_position<T, Degree>(x);
-        T lower[Degree];
-        detail::cardinal_values(t, Degree - 1, lower);
-        for (int k = 0; k <= Degree; ++k) {
-            const int j = Degree - k;
-            const T hi = (j < Degree) ? lower[j] : T(0);
-            const T lo = (j >= 1) ? lower[j - 1] : T(0);
-            dw[k] = hi - lo;
-        }
+        T v[Degree + 1] = {T(1)};
+        detail::raise_degree<T, 0, Degree - 1>(t, v);
+        detail::derivatives_from_values<T, Degree>(v, dw);
+        detail::raise_degree<T, Degree - 1, Degree>(t, v);
+        detail::weights_from_values<T, Degree>(v, w);
+        return first_index<T, Degree>(x);
     }
-    return i0;
 }
 
 /// @brief Weights and their first and second derivatives.
@@ -322,25 +361,22 @@ BSI_HOST_DEVICE inline std::ptrdiff_t weights_and_second_derivatives(T x, T* w, 
     static_assert(detail::valid_basis_params<T, Degree>,
                   "weights_and_second_derivatives: T must be floating point and "
                   "0 <= Degree <= max_degree");
-    const std::ptrdiff_t i0 = weights_and_derivatives<T, Degree>(x, w, dw);
     if constexpr (Degree < 2) {
         for (int k = 0; k <= Degree; ++k) {
             ddw[k] = T(0);
         }
+        return weights_and_derivatives<T, Degree>(x, w, dw);
     } else {
-        // low[j] = M_{n-1}(t + j), j = 0..n-2 (degree n-2); out of range entries are 0.
         const T t = detail::fractional_position<T, Degree>(x);
-        T low[Degree - 1];
-        detail::cardinal_values(t, Degree - 2, low);
-        for (int k = 0; k <= Degree; ++k) {
-            const int j = Degree - k;
-            const T c0 = (j <= Degree - 2) ? low[j] : T(0);
-            const T c1 = (j >= 1 && j - 1 <= Degree - 2) ? low[j - 1] : T(0);
-            const T c2 = (j >= 2) ? low[j - 2] : T(0);
-            ddw[k] = c0 - T(2) * c1 + c2;
-        }
+        T v[Degree + 1] = {T(1)};
+        detail::raise_degree<T, 0, Degree - 2>(t, v);
+        detail::second_derivatives_from_values<T, Degree>(v, ddw);
+        detail::raise_degree<T, Degree - 2, Degree - 1>(t, v);
+        detail::derivatives_from_values<T, Degree>(v, dw);
+        detail::raise_degree<T, Degree - 1, Degree>(t, v);
+        detail::weights_from_values<T, Degree>(v, w);
+        return first_index<T, Degree>(x);
     }
-    return i0;
 }
 
 }  // namespace bsi

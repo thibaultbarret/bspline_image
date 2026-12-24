@@ -148,10 +148,10 @@ DIC.
 ### Cost
 
 The window grows as $(n+1)^2$ coefficients, so cost rises with the degree. See
-[`bench/RESULTS.md`](https://github.com/thibaultbarret/bspline_image/blob/main/bench/RESULTS.md) for measured numbers: per-point time roughly doubles from degree 3 to
+[`bench/RESULTS.md`](https://github.com/thibaultbarret/bspline_image/blob/main/bench/RESULTS.md) for measured numbers: per-point time is multiplied by about 1.5 to 2.2 from degree 3 to
 degree 5 and rises again towards degree 7, while degree 1 is the cheapest. Building the
 interpolator, prefilter included, is paid once per image: about 90 ms for a 2048 x 2048 image at
-degree 5, the cost of evaluating values and gradients at about 1.4 million points on the same
+degree 5, the cost of evaluating values and gradients at about 2 million points on the same
 machine. The
 numbers in [`bench/RESULTS.md`](https://github.com/thibaultbarret/bspline_image/blob/main/bench/RESULTS.md) come from one noisy laptop; treat them qualitatively.
 
