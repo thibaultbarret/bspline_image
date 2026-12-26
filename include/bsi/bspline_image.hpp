@@ -19,6 +19,9 @@
 
 namespace bsi {
 
+/// @addtogroup images
+/// @{
+
 /// @brief Pixel types accepted as input images.
 template <class P>
 concept Pixel = std::same_as<P, std::uint8_t> || std::same_as<P, std::uint16_t> ||
@@ -27,8 +30,20 @@ concept Pixel = std::same_as<P, std::uint8_t> || std::same_as<P, std::uint16_t> 
 /// @brief B-spline interpolated image of fixed degree.
 ///
 /// Owns the prefiltered coefficients, stored as `T` with a mirror border, and evaluates the
-/// interpolated value, gradient and Hessian at arbitrary real coordinates. Pixel (i, j) sits at
+/// interpolated value, gradient and %Hessian at arbitrary real coordinates. Pixel (i, j) sits at
 /// coordinate (x = i, y = j); coordinates outside the image are folded by mirror symmetry.
+///
+/// @snippet quickstart.cpp fixed degree
+///
+/// **Cost.** Construction filters the whole image once and needs a temporary `double` copy of it.
+/// The object then holds one `T` per pixel, plus the border. An evaluation reads
+/// \f$(n+1)^2\f$ coefficients, with \f$n\f$ the degree.
+///
+/// **Threads.** All evaluation methods are `const` and share no hidden state: several threads may
+/// use the same object without a lock, as long as none assigns to it.
+///
+/// **Copy and move.** A copy duplicates the coefficients. After being moved from, an object may
+/// only be destroyed or assigned to.
 /// @tparam T Floating-point type of the stored coefficients and of evaluation results.
 /// @tparam Degree Spline degree, in [0, `max_degree`].
 template <std::floating_point T, int Degree>
@@ -40,6 +55,9 @@ public:
     /// @brief Spline degree.
     static constexpr int degree = Degree;
 
+    /// @name Construction
+    /// @{
+
     /// @brief Build the interpolator from an image.
     ///
     /// Prefiltering is always carried out in `double`, whatever `T` is.
@@ -47,6 +65,7 @@ public:
     /// @param pixels Input image; it is copied, so it need not outlive the object.
     /// @throws std::invalid_argument If `data` is null, `width < 1`, `height < 1`,
     ///         `stride < width`, or the dimensions are too large to be addressed.
+    /// @throws std::bad_alloc If the memory cannot be allocated.
     template <Pixel P>
     explicit BSplineImage(ImageView<const P> pixels)
         : width_(pixels.width), height_(pixels.height) {
@@ -75,6 +94,10 @@ public:
     template <Pixel P>
     explicit BSplineImage(ImageView<P> pixels) : BSplineImage(ImageView<const P>(pixels)) {}
 
+    /// @}
+    /// @name Properties
+    /// @{
+
     /// @brief Image width in pixels.
     /// @return Number of columns.
     std::ptrdiff_t width() const noexcept { return width_; }
@@ -83,6 +106,10 @@ public:
     /// @return Number of rows.
     std::ptrdiff_t height() const noexcept { return height_; }
 
+    /// @}
+    /// @name Evaluation at one point
+    /// @{
+
     /// @brief Interpolated value at (x, y).
     /// @param x Column coordinate (any finite value; mirrored outside the image).
     /// @param y Row coordinate.
@@ -90,7 +117,7 @@ public:
     T value(T x, T y) const noexcept { return evaluate<T, Degree>(coefficients(), x, y); }
 
     /// @brief Interpolated gradient at (x, y).
-    /// @param x Column coordinate.
+    /// @param x Column coordinate (any finite value; mirrored outside the image).
     /// @param y Row coordinate.
     /// @return Partial derivatives (dx, dy); NaN if a coordinate is not finite.
     Gradient<T> gradient(T x, T y) const noexcept {
@@ -99,7 +126,7 @@ public:
     }
 
     /// @brief Interpolated value and gradient at (x, y).
-    /// @param x Column coordinate.
+    /// @param x Column coordinate (any finite value; mirrored outside the image).
     /// @param y Row coordinate.
     /// @return Value and partial derivatives; NaN if a coordinate is not finite.
     ValueAndGradient<T> value_and_gradient(T x, T y) const noexcept {
@@ -111,7 +138,7 @@ public:
     /// Degrees 0 to 2 give exact values for the piecewise representation (degree 0: zero;
     /// degree 1: dxx = dyy = 0 with a piecewise constant dxy; degree 2: piecewise constant) but
     /// are of limited use; degree 3 or more is recommended, and 5 for a full Newton iteration.
-    /// @param x Column coordinate.
+    /// @param x Column coordinate (any finite value; mirrored outside the image).
     /// @param y Row coordinate.
     /// @return Second derivatives (dxx, dxy, dyy); NaN if a coordinate is not finite.
     Hessian<T> hessian(T x, T y) const noexcept {
@@ -119,21 +146,28 @@ public:
         return Hessian<T>{r.dxx, r.dxy, r.dyy};
     }
 
-    /// @brief Interpolated value, gradient and Hessian at (x, y).
+    /// @brief Interpolated value, gradient and %Hessian at (x, y).
     ///
     /// Value and gradient are identical to those of `value_and_gradient`. See `hessian` for
     /// the recommended degree.
-    /// @param x Column coordinate.
+    /// @param x Column coordinate (any finite value; mirrored outside the image).
     /// @param y Row coordinate.
     /// @return Value, first and second derivatives; NaN if a coordinate is not finite.
     ValueGradientHessian<T> value_gradient_hessian(T x, T y) const noexcept {
         return evaluate_with_hessian<T, Degree>(coefficients(), x, y);
     }
 
+    /// @}
+    /// @name Evaluation at many points
+    ///
+    /// Same results as the corresponding method called on each point.
+    /// @snippet quickstart.cpp batch
+    /// @{
+
     /// @brief Evaluate the value at many points.
     /// @param xs Column coordinates.
-    /// @param ys Row coordinates.
-    /// @param out Output values.
+    /// @param ys Row coordinates, same size as `xs`.
+    /// @param out Output values, same size as `xs`.
     /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
     ///         written in that case.
     void values(std::span<const T> xs, std::span<const T> ys, std::span<T> out) const {
@@ -146,9 +180,9 @@ public:
 
     /// @brief Evaluate the gradient at many points.
     /// @param xs Column coordinates.
-    /// @param ys Row coordinates.
-    /// @param dx Output x derivatives.
-    /// @param dy Output y derivatives.
+    /// @param ys Row coordinates, same size as `xs`.
+    /// @param dx Output x derivatives, same size as `xs`.
+    /// @param dy Output y derivatives, same size as `xs`.
     /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
     ///         written in that case.
     void gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> dx,
@@ -164,10 +198,10 @@ public:
 
     /// @brief Evaluate value and gradient at many points.
     /// @param xs Column coordinates.
-    /// @param ys Row coordinates.
-    /// @param v Output values.
-    /// @param dx Output x derivatives.
-    /// @param dy Output y derivatives.
+    /// @param ys Row coordinates, same size as `xs`.
+    /// @param v Output values, same size as `xs`.
+    /// @param dx Output x derivatives, same size as `xs`.
+    /// @param dy Output y derivatives, same size as `xs`.
     /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
     ///         written in that case.
     void values_and_gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> v,
@@ -184,10 +218,10 @@ public:
 
     /// @brief Evaluate the second derivatives at many points.
     /// @param xs Column coordinates.
-    /// @param ys Row coordinates.
-    /// @param dxx Output second derivatives along x.
-    /// @param dxy Output mixed second derivatives.
-    /// @param dyy Output second derivatives along y.
+    /// @param ys Row coordinates, same size as `xs`.
+    /// @param dxx Output second derivatives along x, same size as `xs`.
+    /// @param dxy Output mixed second derivatives, same size as `xs`.
+    /// @param dyy Output second derivatives along y, same size as `xs`.
     /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
     ///         written in that case.
     void hessians(std::span<const T> xs, std::span<const T> ys, std::span<T> dxx, std::span<T> dxy,
@@ -202,15 +236,15 @@ public:
         }
     }
 
-    /// @brief Evaluate value, gradient and Hessian at many points.
+    /// @brief Evaluate value, gradient and %Hessian at many points.
     /// @param xs Column coordinates.
-    /// @param ys Row coordinates.
-    /// @param v Output values.
-    /// @param dx Output x derivatives.
-    /// @param dy Output y derivatives.
-    /// @param dxx Output second derivatives along x.
-    /// @param dxy Output mixed second derivatives.
-    /// @param dyy Output second derivatives along y.
+    /// @param ys Row coordinates, same size as `xs`.
+    /// @param v Output values, same size as `xs`.
+    /// @param dx Output x derivatives, same size as `xs`.
+    /// @param dy Output y derivatives, same size as `xs`.
+    /// @param dxx Output second derivatives along x, same size as `xs`.
+    /// @param dxy Output mixed second derivatives, same size as `xs`.
+    /// @param dyy Output second derivatives along y, same size as `xs`.
     /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
     ///         written in that case.
     void values_gradients_hessians(std::span<const T> xs, std::span<const T> ys, std::span<T> v,
@@ -229,6 +263,10 @@ public:
         }
     }
 
+    /// @}
+    /// @name Access to the coefficients
+    /// @{
+
     /// @brief Read-only view of the padded coefficient array.
     ///
     /// Rebuilt from the owned storage on each call, so it is valid after copy or move of
@@ -240,6 +278,8 @@ public:
         return CoeffView<const T>{storage_.data() + pad * stride + pad, width_, height_, stride,
                                   pad};
     }
+
+    /// @}
 
 private:
     /// Whether the padded storage, in bytes of `double`, is representable by `std::ptrdiff_t`.
@@ -289,5 +329,7 @@ private:
     std::ptrdiff_t width_;
     std::ptrdiff_t height_;
 };
+
+/// @}
 
 }  // namespace bsi

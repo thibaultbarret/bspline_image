@@ -7,7 +7,7 @@
 /// The signal of \f$n\f$ samples is extended by reflection about its first and last
 /// samples, without duplicating them. The extension is periodic with period
 /// \f$p = 2n-2\f$ and even about 0: \f$e(i) = e(-i) = e(i+p)\f$. This is the
-/// `mode='mirror'` boundary of `scipy.ndimage`.
+/// ``mode='mirror'`` boundary of `scipy.ndimage`.
 
 #include <cmath>
 #include <cstddef>
@@ -17,6 +17,9 @@
 #include "bsi/types.hpp"
 
 namespace bsi {
+
+/// @addtogroup mirror
+/// @{
 
 /// @brief Mirror an integer index into \f$[0, n-1]\f$ (period \f$2n-2\f$, edges not duplicated).
 ///
@@ -51,7 +54,7 @@ struct Folded {
 /// @tparam T Floating-point scalar type.
 /// @param x Coordinate of any value.
 /// @param n Number of samples.
-/// @return `{x', s}` with \f$x' \in [0, n-1]\f$ (or NaN) and \f$s = \pm 1\f$; `{0, 1}` when
+/// @return ``{x', s}`` with \f$x' \in [0, n-1]\f$ (or NaN) and \f$s = \pm 1\f$; `{0, 1}` when
 ///         \f$n = 1\f$.
 /// @pre \f$n \ge 1\f$.
 template <class T>
@@ -91,5 +94,7 @@ BSI_HOST_DEVICE inline void fill_mirror_padding(CoeffView<T> c) noexcept {
         }
     }
 }
+
+/// @}
 
 }  // namespace bsi

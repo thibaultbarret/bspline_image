@@ -11,7 +11,13 @@
 
 namespace bsi {
 
+/// @addtogroup types
+/// @{
+
 /// @brief Non-owning view of a row-major 2-D image.
+///
+/// Aggregate: `ImageView<const float>{data, width, height, stride}`. `stride` equals `width` for a
+/// contiguous image, and is larger for a region of interest or an image with padded rows.
 /// @tparam P Pixel type (may be const-qualified).
 template <class P>
 struct ImageView {
@@ -41,7 +47,8 @@ struct ImageView {
 /// @brief Non-owning view of a padded B-spline coefficient array.
 ///
 /// The underlying storage is surrounded by `pad` extra cells on each side;
-/// `origin` points at coefficient (0, 0).
+/// `origin` points at coefficient (0, 0). Obtained from `BSplineImage::coefficients`, or filled in
+/// by hand to point at a copy of the coefficients, on a device for instance.
 /// @tparam T Coefficient type (may be const-qualified).
 template <class T>
 struct CoeffView {
@@ -86,7 +93,7 @@ struct ValueAndGradient {
     T dy;     ///< Partial derivative along y.
 };
 
-/// @brief Second partial derivatives (symmetric Hessian) of the interpolated function.
+/// @brief Second partial derivatives (symmetric %Hessian matrix) of the interpolated function.
 /// @tparam T Scalar type.
 template <class T>
 struct Hessian {
@@ -95,7 +102,7 @@ struct Hessian {
     T dyy;  ///< Second partial derivative along y.
 };
 
-/// @brief Interpolated value together with its spatial gradient and Hessian.
+/// @brief Interpolated value together with its spatial gradient and %Hessian.
 /// @tparam T Scalar type.
 template <class T>
 struct ValueGradientHessian {
@@ -106,5 +113,7 @@ struct ValueGradientHessian {
     T dxy;    ///< Mixed second partial derivative.
     T dyy;    ///< Second partial derivative along y.
 };
+
+/// @}
 
 }  // namespace bsi

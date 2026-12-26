@@ -161,8 +161,8 @@ git ls-files '*.hpp' '*.cpp' | xargs build/fmt-venv/bin/clang-format -i
 To hide the bulk reformatting commit from `git blame`:
 `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
-Examples are built by default (`build/examples/synthetic_image`, `build/examples/dic_visit`,
-`build/examples/dic_parallel_subsets`).
+Examples are built by default (`build/examples/quickstart`, `build/examples/synthetic_image`,
+`build/examples/dic_visit`, `build/examples/dic_parallel_subsets`).
 A Release benchmark is available as `bsi_bench`; see `bench/RESULTS.md`.
 
 ## License
