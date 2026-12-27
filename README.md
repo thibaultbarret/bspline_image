@@ -12,7 +12,8 @@ gradient are evaluated millions of times.
 - Spline degrees 0 to 7, odd and even, chosen at compile time or at run time.
 - Value, gradient and Hessian evaluation at arbitrary real coordinates.
 - Mirror boundary conditions (same as SciPy `mode='mirror'`).
-- No dependency beyond the C++20 standard library; header-only.
+- Optional multithreading of construction and batch evaluation (`n_threads`, 1 by default).
+- No dependency beyond the C++20 standard library and the system's threads; header-only.
 - GPU-ready kernels: the lowest layer is allocation-free, exception-free and annotated
   `BSI_HOST_DEVICE`, so it can be reused in CUDA/HIP device code. CI compiles every kernel with
   `nvcc` and `hipcc`; it does not run them, for lack of a GPU.

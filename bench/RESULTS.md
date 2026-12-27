@@ -246,3 +246,46 @@ Without `-march=native`, only two `double` fit in a register and the gain in `do
   as before, except with GCC when the target has FMA, from degree 4: GCC fused one of two products
   of the derivatives depending on the surrounding code, and the fused product is now imposed.
 - Not measured with MSVC or on ARM, which follow the rule of targets without AVX.
+
+## v7 optional threads, and coefficients filtered in place (2026-12-27)
+
+Construction and the batch methods accept `n_threads` (1 by default). With `T = double`, the image
+is now filtered directly in the storage of the coefficients, without a temporary copy: this also
+speeds up the construction with one thread. Same machine as above (8 cores, 16 hyper-threads),
+`-O3 -DNDEBUG`, minimum of at least 9 runs.
+
+Construction from a `float` image, ms, Apple clang 21 without `-march=native`:
+
+| degree | type | image | before | 1 thread | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|---|---|---|
+| 5 | double | 4096x3000 | 151.7 | 119.1 | 78.0 | 63.5 | 56.3 | 67.8 |
+| 5 | double | 2048x2048 | 49.7 | 38.8 | 25.6 | 19.3 | 19.3 | 20.9 |
+| 5 | double | 1000x1000 | 5.85 | 5.27 | 3.52 | 2.11 | 1.87 | 2.39 |
+| 5 | double | 512x512 | 1.83 | 1.38 | 0.93 | 0.57 | 0.54 | 0.65 |
+| 5 | double | 128x128 | 0.094 | 0.088 | 0.083 | 0.087 | 0.085 | 0.083 |
+| 5 | float | 2048x2048 | 45.8 | 43.7 | 29.3 | 22.2 | 20.7 | 22.2 |
+| 3 | double | 2048x2048 | 38.3 | 28.1 | 22.3 | 18.1 | 17.8 | 20.4 |
+
+`values` at degree 5 in `double`, ns/point, with `-march=native`:
+
+| points | compiler | 1 thread | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|---|
+| 4194304 | Apple clang 21 | 26.2 | 13.4 | 7.4 | 4.0 | 3.2 |
+| 4194304 | clang 23 | 25.8 | 13.5 | 7.5 | 3.9 | 3.0 |
+| 4194304 | GCC 16 | 17.3 | 9.1 | 5.0 | 2.8 | 2.4 |
+| 65536 | Apple clang 21 | 23.8 | 12.4 | 7.4 | 6.2 | 5.6 |
+| 16384 | Apple clang 21 | 25.0 | 13.5 | 8.2 | 8.8 | 9.3 |
+| 4096 | Apple clang 21 | 24.9 | 17.2 | 18.1 | 17.9 | 18.0 |
+
+- The results are bit-identical for every number of threads, and to those of v6.
+- Evaluation of 4 M points is 6 to 6.6 times faster with 8 threads.
+- Construction of a 2048x2048 image is only 1.7 to 2.4 times faster with 8 threads than with one,
+  and gains little beyond 4: allocating, clearing and freeing the memory stay sequential, and the
+  rest is limited by the memory bandwidth.
+- With several threads, the columns are filtered by 32 in a buffer that fits in the cache; without
+  it, this step gained almost nothing from the threads (17.5 -> 13.4 ms with 8 threads, against 5.9).
+- One run of the v6 construction took 110 ms instead of 50 at 2048x2048 (degree 5, `double`, Apple
+  clang), with the same binary flags; the cause is not known. v7 did not show it.
+- A thread is only added for each 16384 pixels or `65536 / (n + 1)^2` points at degree n: below,
+  creating it costs more than it saves.
+- Not measured with MSVC, on ARM or on Linux.

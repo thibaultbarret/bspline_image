@@ -2,7 +2,8 @@
 # Installation
 
 `bspline_image` is header-only and needs a C++20 compiler and CMake. It has no other
-dependency.
+dependency. The CMake target links the system's thread library (`Threads::Threads`); without
+CMake, some Linux systems need the `-pthread` option.
 
 ## With FetchContent
 

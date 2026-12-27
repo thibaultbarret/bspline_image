@@ -100,8 +100,34 @@ large images.
 
 All evaluation methods are `const`, so one interpolator can be read from several threads
 at once without any lock; this is checked by a test suite that also runs under
-ThreadSanitizer. The library starts no thread itself: parallelise in the caller, over
-**subsets** in DIC, since they are independent.
+ThreadSanitizer. There are two ways to use several cores; choose one, not both at once.
+
+**Let the library share one large task**: a big image to filter, or millions of points in one call,
+as when generating a synthetic image. Construction and the batch methods take the largest number of
+threads as their last parameter, `n_threads`:
+
+```python
+spline = bsi.BSplineImage(img, degree=5, n_threads=8)
+values = spline.values(xs, ys, n_threads=8)
+```
+
+```cpp
+const bsi::BSplineImage<double, 5> spline(view, 8);
+spline.values(xs, ys, out, 8);
+```
+
+The default is 1: everything then runs in the calling thread. The results are the same, bit for
+bit, whatever `n_threads`. The threads are created for each call, so a small task uses fewer of
+them, down to one: at degree 5 a thread is only added for each 1820 points, and a 31 x 31 subset
+always stays in the calling thread. Values below 1 are rejected (`std::invalid_argument`,
+`ValueError` in Python).
+
+Measured on the machine described below with `float` pixels, degree 5 and `double`: evaluating
+4 million points is about 6.4 times faster with 8 threads, but building a 2048 x 2048 image only
+about twice, because the memory limits it; 4 threads are enough there.
+
+**Share many small tasks in the caller**, with `n_threads` left at 1: in DIC, parallelise over the
+**subsets**, since they are independent.
 
 In Python the computation releases the interpreter lock, so a `ThreadPoolExecutor` sharing one
 `BSplineImage` is enough:
