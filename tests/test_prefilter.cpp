@@ -166,7 +166,7 @@ TYPED_TEST(Prefilter, ColumnPacketsMatchColumns) {
     constexpr double guard = -7.0;
     // Around one and two packets of 32 columns; the results must be bit-identical.
     for (const std::ptrdiff_t width : {1, 8, 31, 32, 33, 40, 64, 71}) {
-        for (const std::ptrdiff_t height : {1, 2, 5, 60}) {
+        for (const std::ptrdiff_t height : {1, 2, 3, 4, 5, 10, 60}) {
             const std::ptrdiff_t stride = width + 3;
             std::vector<double> packets(static_cast<std::size_t>(stride * height), guard);
             for (std::ptrdiff_t j = 0; j < height; ++j) {

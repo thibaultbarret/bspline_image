@@ -132,7 +132,8 @@ TYPED_TEST(Threads, ConstructionDoesNotDependOnTheirNumber) {
     constexpr int D = TypeParam::value;
     // The first image is large enough for kMaxThreads threads; the others are thin or small.
     const std::pair<std::ptrdiff_t, std::ptrdiff_t> sizes[] = {{333, 421}, {1, 140000}, {140000, 1},
-                                                               {3, 47000}, {47000, 3},  {5, 4}};
+                                                               {3, 47000}, {47000, 3},  {2, 70000},
+                                                               {70000, 2}, {5, 4}};
     static_assert(333 * 421 >= kMaxThreads * bsi::detail::min_pixels_per_thread);
     for (const auto& [width, height] : sizes) {
         expect_same_construction<double, D>(width, height);

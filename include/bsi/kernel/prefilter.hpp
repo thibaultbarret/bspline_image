@@ -20,6 +20,7 @@
 #include <cstddef>
 
 #include "bsi/config.hpp"
+#include "bsi/kernel/fma.hpp"
 #include "bsi/kernel/poles.hpp"
 
 namespace bsi {
@@ -68,7 +69,9 @@ BSI_HOST_DEVICE inline void initial_causal(double* c, std::ptrdiff_t width, std:
         zn *= z;
         z2n *= iz;
     }
-    const double norm = 1.0 - zn * zn;
+    // Explicitly fused if the target can: otherwise the rounding would depend on whether the
+    // compiler knows `zn` in advance, and so on the function this one is inlined into.
+    const double norm = mul_add(-zn, zn, 1.0);
     for (std::ptrdiff_t i = 0; i < width; ++i) c[i] /= norm;
 }
 
@@ -119,7 +122,7 @@ BSI_HOST_DEVICE void prefilter_columns(double* c, std::ptrdiff_t width, std::ptr
             }
             double* last = c + (height - 1) * stride;
             const double* before_last = last - stride;
-            const double gain = z / (z * z - 1.0);
+            const double gain = z / detail::mul_add(z, z, -1.0);  // see initial_causal
             for (std::ptrdiff_t i = 0; i < width; ++i) {
                 last[i] = gain * (z * before_last[i] + last[i]);
             }
