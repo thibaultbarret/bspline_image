@@ -18,17 +18,30 @@ _NATIVE_PIXEL_DTYPES = tuple(
 )
 
 
-def _check_degree(degree: object) -> int:
-    message = f"degree must be an integer in [0, 7], got {degree!r}"
-    if isinstance(degree, (bool, np.bool_)):
+def _as_integer(value: object, message: str) -> int:
+    """Return ``value`` as an int; ``ValueError`` if it is not an integer, or is a bool."""
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(message)
     try:
-        value = operator.index(degree)  # type: ignore[call-overload]
+        return operator.index(value)  # type: ignore[call-overload]
     except TypeError:
         raise ValueError(message) from None
+
+
+def _check_degree(degree: object) -> int:
+    message = f"degree must be an integer in [0, 7], got {degree!r}"
+    value = _as_integer(degree, message)
     if not 0 <= value <= 7:
         raise ValueError(message)
     return value
+
+
+def _check_n_threads(n_threads: object) -> int:
+    message = f"n_threads must be an integer of at least 1, got {n_threads!r}"
+    value = _as_integer(n_threads, message)
+    if value < 1:
+        raise ValueError(message)
+    return min(value, 2**31 - 1)  # a maximum, passed as a C++ int
 
 
 def _normalise_image(img: npt.ArrayLike) -> np.ndarray:
@@ -57,6 +70,12 @@ class BSplineImage:
 
     Coordinates are (x = column, y = row): pixel ``img[y, x]`` sits at (x, y).
 
+    Construction and the batch methods accept ``n_threads``, the largest number of
+    threads they may use (``ValueError`` below 1). A small task uses fewer, and the
+    results do not depend on it. Keep the default, 1, if you already run one Python
+    thread or process per core. The interpreter lock is released during the
+    computation: do not modify the arrays from another thread meanwhile.
+
     Args:
         img: 2D array-like. uint8, uint16, float32 and float64 (native byte
             order) are used as is; any other dtype is converted to float64.
@@ -64,6 +83,7 @@ class BSplineImage:
         dtype: coefficient/evaluation precision, float64 or float32. With
             float32 the coordinates are also rounded to float32 (precision
             about 1e-3 px around x = 4000); use float64 for large images.
+        n_threads: largest number of threads used by the construction.
     """
 
     def __init__(
@@ -71,8 +91,10 @@ class BSplineImage:
         img: npt.ArrayLike,
         degree: int = 3,
         dtype: npt.DTypeLike = np.float64,
+        n_threads: int = 1,
     ) -> None:
         degree = _check_degree(degree)
+        n_threads = _check_n_threads(n_threads)
         self._dtype = np.dtype(dtype)
         if self._dtype == np.float64:
             cls = _core.Spline64
@@ -80,7 +102,7 @@ class BSplineImage:
             cls = _core.Spline32
         else:
             raise ValueError("dtype must be float32 or float64")
-        self._impl = cls(_normalise_image(img), degree)
+        self._impl = cls(_normalise_image(img), degree, n_threads)
 
     @property
     def degree(self) -> int:
@@ -145,12 +167,13 @@ class BSplineImage:
             xs.shape,
         )
 
-    def _evaluate(self, method, n_outputs: int, xs, ys):
+    def _evaluate(self, method, n_outputs: int, xs, ys, n_threads: int):
         """Run a batch method of the extension and return its ``n_outputs`` arrays.
 
         Keeping the work done while the interpreter lock is held small matters when several
         threads evaluate the same interpolator, hence the fast path below.
         """
+        n_threads = _check_n_threads(n_threads)
         if (
             type(xs) is np.ndarray
             and type(ys) is np.ndarray
@@ -166,43 +189,45 @@ class BSplineImage:
         else:
             fx, fy, shape = self._coords(xs, ys)
         outputs = tuple(np.empty(fx.size, dtype=self._dtype) for _ in range(n_outputs))
-        method(fx, fy, *outputs)
+        method(fx, fy, *outputs, n_threads)
         if shape is None:
             return outputs
         return tuple(out.reshape(shape) for out in outputs)
 
-    def values(self, xs: npt.ArrayLike, ys: npt.ArrayLike) -> np.ndarray:
+    def values(
+        self, xs: npt.ArrayLike, ys: npt.ArrayLike, n_threads: int = 1
+    ) -> np.ndarray:
         """Interpolated values at (xs = columns, ys = rows).
 
         ``xs`` and ``ys`` must have identical shapes (no broadcasting). Returns
         an array of that shape and of ``dtype``; 0-d inputs give a 0-d array.
         NaN where a coordinate is non-finite.
         """
-        (v,) = self._evaluate(self._impl.values, 1, xs, ys)
+        (v,) = self._evaluate(self._impl.values, 1, xs, ys, n_threads)
         return v
 
     def gradients(
-        self, xs: npt.ArrayLike, ys: npt.ArrayLike
+        self, xs: npt.ArrayLike, ys: npt.ArrayLike, n_threads: int = 1
     ) -> Tuple[np.ndarray, np.ndarray]:
         """Return ``(dx, dy)`` arrays at (xs = columns, ys = rows).
 
         ``xs`` and ``ys`` must have identical shapes (no broadcasting); the
         outputs have that shape, and 0-d inputs give 0-d arrays.
         """
-        return self._evaluate(self._impl.gradients, 2, xs, ys)
+        return self._evaluate(self._impl.gradients, 2, xs, ys, n_threads)
 
     def values_and_gradients(
-        self, xs: npt.ArrayLike, ys: npt.ArrayLike
+        self, xs: npt.ArrayLike, ys: npt.ArrayLike, n_threads: int = 1
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Return ``(values, dx, dy)`` arrays at (xs = columns, ys = rows).
 
         ``xs`` and ``ys`` must have identical shapes (no broadcasting); the
         outputs have that shape, and 0-d inputs give 0-d arrays.
         """
-        return self._evaluate(self._impl.values_and_gradients, 3, xs, ys)
+        return self._evaluate(self._impl.values_and_gradients, 3, xs, ys, n_threads)
 
     def hessians(
-        self, xs: npt.ArrayLike, ys: npt.ArrayLike
+        self, xs: npt.ArrayLike, ys: npt.ArrayLike, n_threads: int = 1
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Return ``(dxx, dxy, dyy)`` arrays at (xs = columns, ys = rows).
 
@@ -211,10 +236,10 @@ class BSplineImage:
         Degree 3 or more is recommended (5 for Newton-type refinement); degree 1
         has ``dxx = dyy = 0`` and a piecewise constant ``dxy``.
         """
-        return self._evaluate(self._impl.hessians, 3, xs, ys)
+        return self._evaluate(self._impl.hessians, 3, xs, ys, n_threads)
 
     def values_gradients_hessians(
-        self, xs: npt.ArrayLike, ys: npt.ArrayLike
+        self, xs: npt.ArrayLike, ys: npt.ArrayLike, n_threads: int = 1
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """Return ``(values, dx, dy, dxx, dxy, dyy)`` arrays at (xs = columns, ys = rows).
 
@@ -223,4 +248,4 @@ class BSplineImage:
         Degree 3 or more is recommended (5 for Newton-type refinement); degree 1
         has ``dxx = dyy = 0`` and a piecewise constant ``dxy``.
         """
-        return self._evaluate(self._impl.values_gradients_hessians, 6, xs, ys)
+        return self._evaluate(self._impl.values_gradients_hessians, 6, xs, ys, n_threads)

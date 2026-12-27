@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "bsi/detail/prefilter_rows.hpp"
+#include "bsi/detail/prefilter_packets.hpp"
 #include "bsi/kernel/basis.hpp"
 #include "bsi/kernel/mirror.hpp"
 #include "bsi/kernel/poles.hpp"
@@ -152,11 +152,32 @@ TYPED_TEST(Prefilter, RowsMatchLineByLine) {
             for (std::ptrdiff_t j = 0; j < height; ++j) {
                 bsi::prefilter_line<D>(expected.data() + j * width, width, 1);
             }
-            bsi::detail::prefilter_rows<D>(rows.data(), width, height);
+            bsi::detail::prefilter_rows<D>(rows.data(), width, height, width);
             for (std::size_t k = 0; k < rows.size(); ++k) {
                 ASSERT_NEAR(rows[k], expected[k], 1e-11)
                     << "width=" << width << " height=" << height << " k=" << k;
             }
+        }
+    }
+}
+
+TYPED_TEST(Prefilter, ColumnPacketsMatchColumns) {
+    constexpr int D = TestFixture::degree;
+    constexpr double guard = -7.0;
+    // Around one and two packets of 32 columns; the results must be bit-identical.
+    for (const std::ptrdiff_t width : {1, 8, 31, 32, 33, 40, 64, 71}) {
+        for (const std::ptrdiff_t height : {1, 2, 3, 4, 5, 10, 60}) {
+            const std::ptrdiff_t stride = width + 3;
+            std::vector<double> packets(static_cast<std::size_t>(stride * height), guard);
+            for (std::ptrdiff_t j = 0; j < height; ++j) {
+                for (std::ptrdiff_t i = 0; i < width; ++i) {
+                    packets[static_cast<std::size_t>(j * stride + i)] = smooth_pixel(i, j);
+                }
+            }
+            std::vector<double> expected = packets;
+            bsi::prefilter_columns<D>(expected.data(), width, height, stride);
+            bsi::detail::prefilter_column_packets<D>(packets.data(), width, height, stride);
+            EXPECT_EQ(packets, expected) << "width=" << width << " height=" << height;
         }
     }
 }

@@ -7,13 +7,15 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <vector>
 
 #include "bsi/config.hpp"
 #include "bsi/detail/evaluate_batch.hpp"
-#include "bsi/detail/prefilter_rows.hpp"
+#include "bsi/detail/parallel.hpp"
+#include "bsi/detail/prefilter_packets.hpp"
 #include "bsi/kernel/evaluate.hpp"
 #include "bsi/kernel/mirror.hpp"
 #include "bsi/kernel/prefilter.hpp"
@@ -37,12 +39,17 @@ concept Pixel = std::same_as<P, std::uint8_t> || std::same_as<P, std::uint16_t> 
 ///
 /// @snippet quickstart.cpp fixed degree
 ///
-/// **Cost.** Construction filters the whole image once and needs a temporary `double` copy of it.
+/// **Cost.** Construction filters the whole image once and, unless `T` is `double`, needs a
+/// temporary `double` copy of it.
 /// The object then holds one `T` per pixel, plus the border. An evaluation reads
 /// \f$(n+1)^2\f$ coefficients, with \f$n\f$ the degree.
 ///
 /// **Threads.** All evaluation methods are `const` and share no hidden state: several threads may
-/// use the same object without a lock, as long as none assigns to it.
+/// use the same object without a lock, as long as none assigns to it. Construction and the batch
+/// methods run in the calling thread, unless their last parameter `n_threads` is greater than 1.
+/// They then share the work between at most `n_threads` threads, the calling one included, created
+/// for the call; a small task uses fewer. The results are the same, bit for bit, whatever
+/// `n_threads`. Leave it at 1 if the caller already runs one thread per core.
 ///
 /// **Copy and move.** A copy duplicates the coefficients. After being moved from, an object may
 /// only be destroyed or assigned to.
@@ -65,11 +72,12 @@ public:
     /// Prefiltering is always carried out in `double`, whatever `T` is.
     /// @tparam P Pixel type (`uint8_t`, `uint16_t`, `float` or `double`).
     /// @param pixels Input image; it is copied, so it need not outlive the object.
+    /// @param n_threads Largest number of threads used, at least 1.
     /// @throws std::invalid_argument If `data` is null, `width < 1`, `height < 1`,
-    ///         `stride < width`, or the dimensions are too large to be addressed.
+    ///         `stride < width`, the dimensions are too large to be addressed, or `n_threads < 1`.
     /// @throws std::bad_alloc If the memory cannot be allocated.
     template <Pixel P>
-    explicit BSplineImage(ImageView<const P> pixels)
+    explicit BSplineImage(ImageView<const P> pixels, int n_threads = 1)
         : width_(pixels.width), height_(pixels.height) {
         if (pixels.data == nullptr) {
             throw std::invalid_argument("BSplineImage: image data pointer is null");
@@ -83,7 +91,8 @@ public:
         if (!storage_size_fits(pixels.width, pixels.height)) {
             throw std::invalid_argument("BSplineImage: image dimensions are too large");
         }
-        build(pixels);
+        detail::require_thread_count(n_threads);
+        build(pixels, n_threads);
     }
 
     /// @brief Build the interpolator from a mutable image view.
@@ -92,9 +101,11 @@ public:
     /// `ImageView<P>` to `ImageView<const P>` conversion, hence this forwarding overload.
     /// @tparam P Pixel type (`uint8_t`, `uint16_t`, `float` or `double`).
     /// @param pixels Input image; it is copied.
+    /// @param n_threads Largest number of threads used, at least 1.
     /// @throws std::invalid_argument As for the read-only overload.
     template <Pixel P>
-    explicit BSplineImage(ImageView<P> pixels) : BSplineImage(ImageView<const P>(pixels)) {}
+    explicit BSplineImage(ImageView<P> pixels, int n_threads = 1)
+        : BSplineImage(ImageView<const P>(pixels), n_threads) {}
 
     /// @}
     /// @name Properties
@@ -173,12 +184,13 @@ public:
     /// @param xs Column coordinates.
     /// @param ys Row coordinates, same size as `xs`.
     /// @param out Output values, same size as `xs`.
-    /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
-    ///         written in that case.
-    void values(std::span<const T> xs, std::span<const T> ys, std::span<T> out) const {
+    /// @param n_threads Largest number of threads used, at least 1.
+    /// @throws std::invalid_argument If the spans do not all have the same size, or if
+    ///         `n_threads < 1`; nothing is written in that case.
+    void values(std::span<const T> xs, std::span<const T> ys, std::span<T> out,
+                int n_threads = 1) const {
         require_same_size(xs.size(), ys, out);
-        detail::evaluate_batch<T, Degree, 0>(coefficients(), xs.data(), ys.data(), xs.size(),
-                                             [&](std::size_t k, const T& r) { out[k] = r; });
+        evaluate_all<0>(xs, ys, n_threads, [&](std::size_t k, const T& r) { out[k] = r; });
     }
 
     /// @brief Evaluate the gradient at many points.
@@ -186,16 +198,16 @@ public:
     /// @param ys Row coordinates, same size as `xs`.
     /// @param dx Output x derivatives, same size as `xs`.
     /// @param dy Output y derivatives, same size as `xs`.
-    /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
-    ///         written in that case.
-    void gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> dx,
-                   std::span<T> dy) const {
+    /// @param n_threads Largest number of threads used, at least 1.
+    /// @throws std::invalid_argument If the spans do not all have the same size, or if
+    ///         `n_threads < 1`; nothing is written in that case.
+    void gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> dx, std::span<T> dy,
+                   int n_threads = 1) const {
         require_same_size(xs.size(), ys, dx, dy);
-        detail::evaluate_batch<T, Degree, 1>(coefficients(), xs.data(), ys.data(), xs.size(),
-                                             [&](std::size_t k, const ValueAndGradient<T>& r) {
-                                                 dx[k] = r.dx;
-                                                 dy[k] = r.dy;
-                                             });
+        evaluate_all<1>(xs, ys, n_threads, [&](std::size_t k, const ValueAndGradient<T>& r) {
+            dx[k] = r.dx;
+            dy[k] = r.dy;
+        });
     }
 
     /// @brief Evaluate value and gradient at many points.
@@ -204,17 +216,17 @@ public:
     /// @param v Output values, same size as `xs`.
     /// @param dx Output x derivatives, same size as `xs`.
     /// @param dy Output y derivatives, same size as `xs`.
-    /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
-    ///         written in that case.
+    /// @param n_threads Largest number of threads used, at least 1.
+    /// @throws std::invalid_argument If the spans do not all have the same size, or if
+    ///         `n_threads < 1`; nothing is written in that case.
     void values_and_gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> v,
-                              std::span<T> dx, std::span<T> dy) const {
+                              std::span<T> dx, std::span<T> dy, int n_threads = 1) const {
         require_same_size(xs.size(), ys, v, dx, dy);
-        detail::evaluate_batch<T, Degree, 1>(coefficients(), xs.data(), ys.data(), xs.size(),
-                                             [&](std::size_t k, const ValueAndGradient<T>& r) {
-                                                 v[k] = r.value;
-                                                 dx[k] = r.dx;
-                                                 dy[k] = r.dy;
-                                             });
+        evaluate_all<1>(xs, ys, n_threads, [&](std::size_t k, const ValueAndGradient<T>& r) {
+            v[k] = r.value;
+            dx[k] = r.dx;
+            dy[k] = r.dy;
+        });
     }
 
     /// @brief Evaluate the second derivatives at many points.
@@ -223,17 +235,17 @@ public:
     /// @param dxx Output second derivatives along x, same size as `xs`.
     /// @param dxy Output mixed second derivatives, same size as `xs`.
     /// @param dyy Output second derivatives along y, same size as `xs`.
-    /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
-    ///         written in that case.
+    /// @param n_threads Largest number of threads used, at least 1.
+    /// @throws std::invalid_argument If the spans do not all have the same size, or if
+    ///         `n_threads < 1`; nothing is written in that case.
     void hessians(std::span<const T> xs, std::span<const T> ys, std::span<T> dxx, std::span<T> dxy,
-                  std::span<T> dyy) const {
+                  std::span<T> dyy, int n_threads = 1) const {
         require_same_size(xs.size(), ys, dxx, dxy, dyy);
-        detail::evaluate_batch<T, Degree, 2>(coefficients(), xs.data(), ys.data(), xs.size(),
-                                             [&](std::size_t k, const ValueGradientHessian<T>& r) {
-                                                 dxx[k] = r.dxx;
-                                                 dxy[k] = r.dxy;
-                                                 dyy[k] = r.dyy;
-                                             });
+        evaluate_all<2>(xs, ys, n_threads, [&](std::size_t k, const ValueGradientHessian<T>& r) {
+            dxx[k] = r.dxx;
+            dxy[k] = r.dxy;
+            dyy[k] = r.dyy;
+        });
     }
 
     /// @brief Evaluate value, gradient and %Hessian at many points.
@@ -245,21 +257,21 @@ public:
     /// @param dxx Output second derivatives along x, same size as `xs`.
     /// @param dxy Output mixed second derivatives, same size as `xs`.
     /// @param dyy Output second derivatives along y, same size as `xs`.
-    /// @throws std::invalid_argument If the spans do not all have the same size; nothing is
-    ///         written in that case.
+    /// @param n_threads Largest number of threads used, at least 1.
+    /// @throws std::invalid_argument If the spans do not all have the same size, or if
+    ///         `n_threads < 1`; nothing is written in that case.
     void values_gradients_hessians(std::span<const T> xs, std::span<const T> ys, std::span<T> v,
                                    std::span<T> dx, std::span<T> dy, std::span<T> dxx,
-                                   std::span<T> dxy, std::span<T> dyy) const {
+                                   std::span<T> dxy, std::span<T> dyy, int n_threads = 1) const {
         require_same_size(xs.size(), ys, v, dx, dy, dxx, dxy, dyy);
-        detail::evaluate_batch<T, Degree, 2>(coefficients(), xs.data(), ys.data(), xs.size(),
-                                             [&](std::size_t k, const ValueGradientHessian<T>& r) {
-                                                 v[k] = r.value;
-                                                 dx[k] = r.dx;
-                                                 dy[k] = r.dy;
-                                                 dxx[k] = r.dxx;
-                                                 dxy[k] = r.dxy;
-                                                 dyy[k] = r.dyy;
-                                             });
+        evaluate_all<2>(xs, ys, n_threads, [&](std::size_t k, const ValueGradientHessian<T>& r) {
+            v[k] = r.value;
+            dx[k] = r.dx;
+            dy[k] = r.dy;
+            dxx[k] = r.dxx;
+            dxy[k] = r.dxy;
+            dyy[k] = r.dyy;
+        });
     }
 
     /// @}
@@ -297,29 +309,75 @@ private:
         }
     }
 
+    /// Evaluate all the points and pass each result to `store(k, result)`.
+    template <int Order, class Store>
+    void evaluate_all(std::span<const T> xs, std::span<const T> ys, int n_threads,
+                      const Store& store) const {
+        detail::require_thread_count(n_threads);
+        detail::parallel_slices(static_cast<std::ptrdiff_t>(xs.size()),
+                                detail::min_points_per_thread<Degree>, n_threads,
+                                [&](std::ptrdiff_t begin, std::ptrdiff_t end) {
+                                    const auto first = static_cast<std::size_t>(begin);
+                                    detail::evaluate_batch<T, Degree, Order>(
+                                        coefficients(), xs.data() + begin, ys.data() + begin,
+                                        static_cast<std::size_t>(end - begin),
+                                        [&](std::size_t k, const auto& r) { store(first + k, r); });
+                                });
+    }
+
     template <class P>
-    void build(ImageView<const P> pixels) {
+    void build(ImageView<const P> pixels, int n_threads) {
         constexpr std::ptrdiff_t pad = required_pad<Degree>;
         const std::ptrdiff_t stride = width_ + 2 * pad;
-
-        std::vector<double> work(static_cast<std::size_t>(width_ * height_));
-        for (std::ptrdiff_t j = 0; j < height_; ++j) {
-            for (std::ptrdiff_t i = 0; i < width_; ++i) {
-                work[static_cast<std::size_t>(j * width_ + i)] =
-                    static_cast<double>(pixels.at(i, j));
-            }
-        }
-        detail::prefilter_rows<Degree>(work.data(), width_, height_);
-        prefilter_columns<Degree>(work.data(), width_, height_, width_);
-
         storage_.assign(static_cast<std::size_t>(stride * (height_ + 2 * pad)), T(0));
         const CoeffView<T> view{storage_.data() + pad * stride + pad, width_, height_, stride, pad};
-        for (std::ptrdiff_t j = 0; j < height_; ++j) {
-            for (std::ptrdiff_t i = 0; i < width_; ++i) {
-                view.at(i, j) = static_cast<T>(work[static_cast<std::size_t>(j * width_ + i)]);
-            }
+
+        if constexpr (std::same_as<T, double>) {
+            filter(pixels, view.origin, stride, n_threads);
+        } else {
+            const auto buffer = std::make_unique_for_overwrite<double[]>(
+                static_cast<std::size_t>(width_ * height_));
+            const double* const work = buffer.get();
+            filter(pixels, buffer.get(), width_, n_threads);
+            detail::parallel_slices(height_, detail::min_pixels_per_thread / width_, n_threads,
+                                    [&](std::ptrdiff_t begin, std::ptrdiff_t end) {
+                                        for (std::ptrdiff_t j = begin; j < end; ++j) {
+                                            for (std::ptrdiff_t i = 0; i < width_; ++i) {
+                                                view.at(i, j) =
+                                                    static_cast<T>(work[j * width_ + i]);
+                                            }
+                                        }
+                                    });
         }
         fill_mirror_padding(view);
+    }
+
+    /// Write the coefficients of `pixels` to `out`, whose rows are `stride` elements apart.
+    template <class P>
+    void filter(ImageView<const P> pixels, double* out, std::ptrdiff_t stride,
+                int n_threads) const {
+        detail::parallel_slices(
+            height_, detail::min_pixels_per_thread / width_, n_threads,
+            [&](std::ptrdiff_t begin, std::ptrdiff_t end) {
+                for (std::ptrdiff_t j = begin; j < end; ++j) {
+                    for (std::ptrdiff_t i = 0; i < width_; ++i) {
+                        out[j * stride + i] = static_cast<double>(pixels.at(i, j));
+                    }
+                }
+                detail::prefilter_rows<Degree>(out + begin * stride, width_, end - begin, stride);
+            });
+        if constexpr (pole_count<Degree> > 0) {
+            detail::parallel_slices(
+                width_, detail::min_pixels_per_thread / height_, n_threads,
+                [&](std::ptrdiff_t begin, std::ptrdiff_t end) {
+                    if (end - begin == width_) {  // a single thread gains nothing from packets
+                        prefilter_columns<Degree>(out, width_, height_, stride);
+                    } else {
+                        detail::prefilter_column_packets<Degree>(out + begin, end - begin, height_,
+                                                                 stride);
+                    }
+                });
+        }
     }
 
     std::vector<T> storage_;
