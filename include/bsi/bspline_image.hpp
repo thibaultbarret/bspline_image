@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "bsi/config.hpp"
+#include "bsi/detail/evaluate_batch.hpp"
 #include "bsi/detail/prefilter_rows.hpp"
 #include "bsi/kernel/evaluate.hpp"
 #include "bsi/kernel/mirror.hpp"
@@ -161,7 +162,10 @@ public:
     /// @}
     /// @name Evaluation at many points
     ///
-    /// Same results as the corresponding method called on each point.
+    /// Same results, bit for bit, as the corresponding method called on each point, but usually
+    /// faster: the points are processed several at a time. The last bits may differ if the code is
+    /// compiled with `-ffast-math`, or by clang with `-ffp-contract=fast`. An output may be the
+    /// same span as `xs` or `ys`; any other overlap between spans gives unspecified results.
     /// @snippet quickstart.cpp batch
     /// @{
 
@@ -173,10 +177,8 @@ public:
     ///         written in that case.
     void values(std::span<const T> xs, std::span<const T> ys, std::span<T> out) const {
         require_same_size(xs.size(), ys, out);
-        const auto c = coefficients();
-        for (std::size_t k = 0; k < xs.size(); ++k) {
-            out[k] = evaluate<T, Degree>(c, xs[k], ys[k]);
-        }
+        detail::evaluate_batch<T, Degree, 0>(coefficients(), xs.data(), ys.data(), xs.size(),
+                                             [&](std::size_t k, const T& r) { out[k] = r; });
     }
 
     /// @brief Evaluate the gradient at many points.
@@ -189,12 +191,11 @@ public:
     void gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> dx,
                    std::span<T> dy) const {
         require_same_size(xs.size(), ys, dx, dy);
-        const auto c = coefficients();
-        for (std::size_t k = 0; k < xs.size(); ++k) {
-            const auto vg = evaluate_with_gradient<T, Degree>(c, xs[k], ys[k]);
-            dx[k] = vg.dx;
-            dy[k] = vg.dy;
-        }
+        detail::evaluate_batch<T, Degree, 1>(coefficients(), xs.data(), ys.data(), xs.size(),
+                                             [&](std::size_t k, const ValueAndGradient<T>& r) {
+                                                 dx[k] = r.dx;
+                                                 dy[k] = r.dy;
+                                             });
     }
 
     /// @brief Evaluate value and gradient at many points.
@@ -208,13 +209,12 @@ public:
     void values_and_gradients(std::span<const T> xs, std::span<const T> ys, std::span<T> v,
                               std::span<T> dx, std::span<T> dy) const {
         require_same_size(xs.size(), ys, v, dx, dy);
-        const auto c = coefficients();
-        for (std::size_t k = 0; k < xs.size(); ++k) {
-            const auto vg = evaluate_with_gradient<T, Degree>(c, xs[k], ys[k]);
-            v[k] = vg.value;
-            dx[k] = vg.dx;
-            dy[k] = vg.dy;
-        }
+        detail::evaluate_batch<T, Degree, 1>(coefficients(), xs.data(), ys.data(), xs.size(),
+                                             [&](std::size_t k, const ValueAndGradient<T>& r) {
+                                                 v[k] = r.value;
+                                                 dx[k] = r.dx;
+                                                 dy[k] = r.dy;
+                                             });
     }
 
     /// @brief Evaluate the second derivatives at many points.
@@ -228,13 +228,12 @@ public:
     void hessians(std::span<const T> xs, std::span<const T> ys, std::span<T> dxx, std::span<T> dxy,
                   std::span<T> dyy) const {
         require_same_size(xs.size(), ys, dxx, dxy, dyy);
-        const auto c = coefficients();
-        for (std::size_t k = 0; k < xs.size(); ++k) {
-            const auto r = evaluate_with_hessian<T, Degree>(c, xs[k], ys[k]);
-            dxx[k] = r.dxx;
-            dxy[k] = r.dxy;
-            dyy[k] = r.dyy;
-        }
+        detail::evaluate_batch<T, Degree, 2>(coefficients(), xs.data(), ys.data(), xs.size(),
+                                             [&](std::size_t k, const ValueGradientHessian<T>& r) {
+                                                 dxx[k] = r.dxx;
+                                                 dxy[k] = r.dxy;
+                                                 dyy[k] = r.dyy;
+                                             });
     }
 
     /// @brief Evaluate value, gradient and %Hessian at many points.
@@ -252,16 +251,15 @@ public:
                                    std::span<T> dx, std::span<T> dy, std::span<T> dxx,
                                    std::span<T> dxy, std::span<T> dyy) const {
         require_same_size(xs.size(), ys, v, dx, dy, dxx, dxy, dyy);
-        const auto c = coefficients();
-        for (std::size_t k = 0; k < xs.size(); ++k) {
-            const auto r = evaluate_with_hessian<T, Degree>(c, xs[k], ys[k]);
-            v[k] = r.value;
-            dx[k] = r.dx;
-            dy[k] = r.dy;
-            dxx[k] = r.dxx;
-            dxy[k] = r.dxy;
-            dyy[k] = r.dyy;
-        }
+        detail::evaluate_batch<T, Degree, 2>(coefficients(), xs.data(), ys.data(), xs.size(),
+                                             [&](std::size_t k, const ValueGradientHessian<T>& r) {
+                                                 v[k] = r.value;
+                                                 dx[k] = r.dx;
+                                                 dy[k] = r.dy;
+                                                 dxx[k] = r.dxx;
+                                                 dxy[k] = r.dxy;
+                                                 dyy[k] = r.dyy;
+                                             });
     }
 
     /// @}

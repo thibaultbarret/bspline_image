@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // DIC-style subset evaluation: build a runtime-degree interpolator, dispatch once with
-// visit(), and evaluate a 21x21 subset with direct (non-dispatching) calls.
+// visit(), and evaluate a 21x21 subset with the batch methods of the concrete type.
 
 #include <cmath>
 #include <cstddef>
@@ -33,18 +33,27 @@ struct SubsetResult {
 template <class Spline>
 SubsetResult ssd_subset(const Spline& spline, double cx, double cy, double shift_x,
                         double shift_y) {
-    SubsetResult res{0.0, 0.0};
+    constexpr std::size_t n = static_cast<std::size_t>(kSubsetSize) * kSubsetSize;
+    std::vector<double> xs, ys, shifted_xs, shifted_ys;
     const int half = kSubsetSize / 2;
     for (int j = -half; j <= half; ++j) {
         for (int i = -half; i <= half; ++i) {
-            const double x = cx + i;
-            const double y = cy + j;
-            const double ref = spline.value(x, y);
-            const auto shifted = spline.value_and_gradient(x + shift_x, y + shift_y);
-            const double diff = shifted.value - ref;
-            res.ssd += diff * diff;
-            res.grad_sum += shifted.dx + shifted.dy;
+            xs.push_back(cx + i);
+            ys.push_back(cy + j);
+            shifted_xs.push_back(cx + i + shift_x);
+            shifted_ys.push_back(cy + j + shift_y);
         }
+    }
+
+    std::vector<double> ref(n), shifted(n), dx(n), dy(n);
+    spline.values(xs, ys, ref);
+    spline.values_and_gradients(shifted_xs, shifted_ys, shifted, dx, dy);
+
+    SubsetResult res{0.0, 0.0};
+    for (std::size_t k = 0; k < n; ++k) {
+        const double diff = shifted[k] - ref[k];
+        res.ssd += diff * diff;
+        res.grad_sum += dx[k] + dy[k];
     }
     return res;
 }

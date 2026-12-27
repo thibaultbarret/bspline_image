@@ -81,6 +81,36 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  avx2:
+    # Fused multiply-add and AVX are off by default on x86: this is where the batch methods could
+    # stop being bit-identical to the point-by-point ones. A fixed instruction set rather than
+    # BSI_NATIVE, because the runners do not all have the same CPU.
+    name: AVX2 and FMA (${{ matrix.cc }} Release)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cc: gcc-14, cxx: g++-14, packages: "gcc-14 g++-14" }
+          - { cc: clang-18, cxx: clang++-18, packages: "clang-18" }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.packages }} ninja-build
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DBSI_WARNINGS_AS_ERRORS=ON -DCMAKE_CXX_FLAGS=-march=x86-64-v3
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
   tsan:
     name: thread sanitizer (clang-18 Debug)
     runs-on: ubuntu-24.04
