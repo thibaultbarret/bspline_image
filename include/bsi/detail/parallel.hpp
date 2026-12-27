@@ -3,6 +3,8 @@
 
 /// @file
 /// @brief Sharing of independent work between threads (host only).
+///
+/// `std::min` and `std::max` are in parentheses because `<windows.h>` defines macros of that name.
 
 #include <algorithm>
 #include <atomic>
@@ -44,8 +46,9 @@ inline void require_thread_count(int n_threads) {
 template <class Work>
 void parallel_slices(std::ptrdiff_t count, std::ptrdiff_t min_slice, int n_threads,
                      const Work& work) {
-    const std::ptrdiff_t slices = std::min<std::ptrdiff_t>(
-        n_threads, count / std::max<std::ptrdiff_t>(min_slice, slice_alignment));
+    const std::ptrdiff_t slices =
+        (std::min<std::ptrdiff_t>)(n_threads,
+                                   count / (std::max<std::ptrdiff_t>)(min_slice, slice_alignment));
     if (slices <= 1) {
         work(std::ptrdiff_t{0}, count);
         return;
@@ -54,7 +57,7 @@ void parallel_slices(std::ptrdiff_t count, std::ptrdiff_t min_slice, int n_threa
     const std::ptrdiff_t blocks = count / slice_alignment;
     const auto slice_begin = [=](std::ptrdiff_t s) {
         if (s == slices) return count;
-        return slice_alignment * (blocks / slices * s + std::min(s, blocks % slices));
+        return slice_alignment * (blocks / slices * s + (std::min)(s, blocks % slices));
     };
     std::atomic_flag failed;
     std::exception_ptr error;

@@ -41,7 +41,7 @@ def _check_n_threads(n_threads: object) -> int:
     value = _as_integer(n_threads, message)
     if value < 1:
         raise ValueError(message)
-    return value
+    return min(value, 2**31 - 1)  # a maximum, passed as a C++ int
 
 
 def _normalise_image(img: npt.ArrayLike) -> np.ndarray:

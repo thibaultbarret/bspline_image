@@ -278,10 +278,11 @@ Construction from a `float` image, ms, Apple clang 21 without `-march=native`:
 | 4096 | Apple clang 21 | 24.9 | 17.2 | 18.1 | 17.9 | 18.0 |
 
 - The results are bit-identical for every number of threads. They are also those of v6, except with
-  GCC when the target has FMA, at degree 7 for some very small dimensions (2 pixels): a constant of
-  the prefilter was rounded differently depending on the surrounding code, and is now always fused.
+  GCC when the target has FMA, where the last bits of the coefficients can change (seen mostly at
+  degree 7, about 2e-13 in relative terms): the rounding of two constants of the prefilter depended
+  on the surrounding code, and the fused operation is now imposed.
 - Evaluation of 4 M points is 6 to 6.6 times faster with 8 threads.
-- Construction of a 2048x2048 image is only 1.7 to 2.4 times faster with 8 threads than with one,
+- Construction of a 2048x2048 image is only 1.6 to 2.4 times faster with 8 threads than with one,
   and gains little beyond 4: allocating, clearing and freeing the memory stay sequential, and the
   rest is limited by the memory bandwidth.
 - With several threads, the columns are filtered by 32 in a buffer that fits in the cache; without

@@ -207,6 +207,15 @@ TEST(ParallelSlices, OneThreadIsTheCallingThread) {
     EXPECT_EQ(id, std::this_thread::get_id());
 }
 
+TEST(ParallelSlices, SeveralThreadsAreUsed) {
+    std::atomic<int> elsewhere{0};
+    const auto caller = std::this_thread::get_id();
+    bsi::detail::parallel_slices(32, 8, 4, [&](std::ptrdiff_t, std::ptrdiff_t) {
+        if (std::this_thread::get_id() != caller) ++elsewhere;
+    });
+    EXPECT_EQ(elsewhere, 3);
+}
+
 TEST(ParallelSlices, ExceptionIsRethrownOnceAllSlicesAreDone) {
     constexpr int n_threads = 4;
     for (std::ptrdiff_t failing = 0; failing < n_threads; ++failing) {

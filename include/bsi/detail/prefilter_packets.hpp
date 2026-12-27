@@ -75,17 +75,18 @@ void prefilter_rows(double* data, std::ptrdiff_t width, std::ptrdiff_t height,
 template <int Degree>
 void prefilter_column_packets(double* data, std::ptrdiff_t width, std::ptrdiff_t height,
                               std::ptrdiff_t stride) {
-    std::vector<double> packet(static_cast<std::size_t>(column_packet * height));
+    const std::ptrdiff_t side = (std::min)(column_packet, width);
+    std::vector<double> packet(static_cast<std::size_t>(side * height));
     double* const p = packet.data();
-    for (std::ptrdiff_t first = 0; first < width; first += column_packet) {
-        const std::ptrdiff_t n = std::min(column_packet, width - first);
+    for (std::ptrdiff_t first = 0; first < width; first += side) {
+        const std::ptrdiff_t n = (std::min)(side, width - first);
         double* const columns = data + first;
         for (std::ptrdiff_t j = 0; j < height; ++j) {
-            std::copy_n(columns + j * stride, n, p + j * column_packet);
+            std::copy_n(columns + j * stride, n, p + j * side);
         }
-        prefilter_columns<Degree>(p, n, height, column_packet);
+        prefilter_columns<Degree>(p, n, height, side);
         for (std::ptrdiff_t j = 0; j < height; ++j) {
-            std::copy_n(p + j * column_packet, n, columns + j * stride);
+            std::copy_n(p + j * side, n, columns + j * stride);
         }
     }
 }

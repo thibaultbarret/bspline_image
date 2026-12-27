@@ -50,6 +50,11 @@ def test_numpy_integer_n_threads():
     assert s.values([1.0], [2.0], n_threads=np.int32(2)) == pytest.approx(13.0)
 
 
+def test_n_threads_larger_than_a_c_int():
+    s = bsi.BSplineImage(np.arange(30.0).reshape(5, 6), n_threads=2**40)
+    assert s.values([1.0], [2.0], n_threads=2**70) == pytest.approx(13.0)
+
+
 def test_images_built_concurrently():
     img, xs, ys = image_and_points()
     expected = bsi.BSplineImage(img, degree=5).values(xs, ys)
