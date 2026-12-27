@@ -221,6 +221,32 @@ jobs:
       - name: Test
         run: python -m pytest python/tests -q
 
+  python-native:
+    name: python bindings (BSI_NATIVE)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: |
+          python -m pip install numpy pytest scipy
+          sudo apt-get update && sudo apt-get install -y qemu-user
+      - name: Build and install the module for this CPU
+        run: python -m pip install . -Ccmake.define.BSI_NATIVE=ON
+      - name: Check that the build uses AVX2 and FMA
+        run: python -c "from bspline_image import _cpu; f = _cpu.build_features(); print(f); assert {'AVX2', 'FMA'} <= set(f)"
+      - name: Test
+        run: python -m pytest python/tests -q
+      - name: Import on an emulated CPU without AVX
+        run: |
+          status=0
+          qemu-x86_64 -cpu Nehalem "$(python -c 'import sys; print(sys.executable)')" -c "import bspline_image" 2> error.txt || status=$?
+          cat error.txt
+          test "$status" -eq 1
+          grep -q "ImportError: bspline_image was built for another CPU.*AVX2" error.txt
+
   gpu-compile:
     name: GPU kernels compile (${{ matrix.toolkit }})
     runs-on: ubuntu-24.04

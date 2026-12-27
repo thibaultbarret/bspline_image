@@ -59,6 +59,38 @@ NumPy is required at run time):
 python3 -m venv .venv && .venv/bin/pip install .
 ```
 
+(installation-native)=
+### Faster module for one machine
+
+By default the module runs on any CPU of the same architecture. If it is only used on the machine
+that builds it, let the compiler use all the instructions of its CPU:
+
+```sh
+.venv/bin/pip install . -Ccmake.define.BSI_NATIVE=ON
+```
+
+The gain depends on the compiler, the degree and the type; it is measured in `bench/RESULTS.md`.
+MSVC ignores the option.
+
+A module built this way may not run on another CPU. On x86, importing it there raises an
+`ImportError` that names the missing instruction sets (AVX, AVX2, FMA and AVX-512 are checked).
+Reinstall it on that machine, from a checkout (this gives the portable module; add the option again
+to build for the new CPU):
+
+```sh
+.venv/bin/pip install --force-reinstall --no-cache-dir .
+```
+
+On a **cluster whose nodes have different CPUs**, either keep the default, or create one virtual
+environment per type of node, each built on a node of that type. The login node often has another
+CPU than the compute nodes.
+
+The option only applies to the command that gives it: without it, the same command installs the
+portable module again.
+
+This option does not concern C++ projects that use the library: they choose their own compiler
+flags, for example `-march=native`.
+
 ## Building this documentation
 
 The site is built with Sphinx and the API reference with Doxygen (Doxygen must be

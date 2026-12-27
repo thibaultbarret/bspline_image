@@ -22,6 +22,15 @@ if(BSI_NATIVE)
 
     if(_bsi_native_flag)
       target_compile_options(bsi_native INTERFACE ${_bsi_native_flag})
+      # The flag reads the same on every machine: without this definition, a build directory reused
+      # on another CPU would keep the objects compiled for the first one.
+      file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/bsi_empty.cpp" "")
+      execute_process(
+        COMMAND ${CMAKE_CXX_COMPILER} ${_bsi_native_flag} -dM -E "${CMAKE_CURRENT_BINARY_DIR}/bsi_empty.cpp"
+        OUTPUT_VARIABLE _bsi_native_macros
+        ERROR_QUIET)
+      string(SHA1 _bsi_native_id "${_bsi_native_macros}")
+      target_compile_definitions(bsi_native INTERFACE BSI_NATIVE_ID=${_bsi_native_id})
       message(STATUS
         "BSI_NATIVE: ${_bsi_native_flag} (binaries only run on CPUs compatible with this machine)")
     else()
