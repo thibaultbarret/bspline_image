@@ -77,9 +77,9 @@ The point methods are `value`, `gradient`, `value_and_gradient`, `hessian` and
 `values_and_gradients`, `hessians` and `values_gradients_hessians`; in Python `xs` and
 `ys` may have any shape, provided it is identical for both. In C++ the batch methods take
 `std::span`s of identical length and throw `std::invalid_argument` otherwise, before writing
-anything. They give the same results as the point methods, bit for bit, but are usually faster
-because the points are processed several at a time: prefer them whenever the points are known in
-advance. Values match SciPy: `s.values(xs, ys)` equals
+anything. They give the same results as the point methods, bit for bit (unless you compile with
+`-ffast-math`, or with clang and `-ffp-contract=fast`), but are usually faster because the points
+are processed several at a time: prefer them whenever the points are known in advance. Values match SciPy: `s.values(xs, ys)` equals
 `scipy.ndimage.map_coordinates(img, [ys, xs], order=degree, mode='mirror')` for degrees 0
 to 5.
 

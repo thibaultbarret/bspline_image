@@ -163,8 +163,9 @@ public:
     /// @name Evaluation at many points
     ///
     /// Same results, bit for bit, as the corresponding method called on each point, but usually
-    /// faster: the points are processed several at a time. An output may be the same span as `xs`
-    /// or `ys`; any other overlap between spans gives unspecified results.
+    /// faster: the points are processed several at a time. The last bits may differ if the code is
+    /// compiled with `-ffast-math`, or by clang with `-ffp-contract=fast`. An output may be the
+    /// same span as `xs` or `ys`; any other overlap between spans gives unspecified results.
     /// @snippet quickstart.cpp batch
     /// @{
 

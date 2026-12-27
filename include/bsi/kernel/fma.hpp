@@ -42,7 +42,9 @@ BSI_HOST_DEVICE inline T mul_add(T a, T b, T c) noexcept {
 ///
 /// GCC fuses one of the two products when the target has FMA, and the one it picks depends on the
 /// surrounding code: the point-by-point and batch evaluations would differ in the last bit. The
-/// fused product is therefore imposed there. Clang never fuses across statements.
+/// fused product is therefore imposed there. Clang does not fuse across statements by default, and
+/// imposing it would slow its point-by-point gradients down by up to 20 %; with
+/// `-ffp-contract=fast` it does, and the last bits may then differ.
 /// @tparam T Floating-point scalar type.
 /// @param scale Common factor.
 /// @param a First term.
