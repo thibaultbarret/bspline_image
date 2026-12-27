@@ -172,3 +172,26 @@ Reading:
 - The last bits of the results change. The largest error of the weights and derivatives against an
   extended-precision computation, over 300,000 positions at degrees 3, 5 and 7, stays at the same
   level: below 5e-16 in `double` and 3e-7 in `float`, before and after.
+
+## v5 rows prefiltered in packets (2026-12-27)
+
+The recursion along one row cannot be vectorised, so the rows took most of the construction time.
+They are now transposed 8 at a time into a buffer and filtered together, like the columns.
+Construction from a `float` image, one thread, `-O3 -DNDEBUG`, ms before -> after (both versions
+alternated, minimum of 3 runs of 9 passes), same machine as above:
+
+| degree | type | image | Apple clang 21 | Apple clang 21, `-march=native` | clang 23 | clang 23, `-march=native` |
+|---|---|---|---|---|---|---|
+| 3 | double | 2048x2048 | 71.4 -> 46.3 | 68.8 -> 53.3 | 71.7 -> 44.4 | 68.5 -> 52.8 |
+| 5 | double | 2048x2048 | 109.8 -> 59.1 | 105.1 -> 68.1 | 115.7 -> 59.2 | 110.1 -> 65.9 |
+| 7 | double | 2048x2048 | 153.3 -> 73.6 | 139.5 -> 81.9 | 160.3 -> 75.1 | 145.0 -> 81.0 |
+| 5 | float | 2048x2048 | 107.0 -> 56.3 | 102.6 -> 63.4 | 109.8 -> 56.0 | 101.9 -> 62.6 |
+| 5 | double | 4096x3000 | 318.0 -> 177.0 | 303.6 -> 207.0 | 315.5 -> 181.6 | 313.2 -> 201.1 |
+| 5 | double | 512x512 | 6.55 -> 2.39 | 5.84 -> 2.80 | 6.68 -> 2.43 | 6.28 -> 2.76 |
+| 5 | double | 64x64 | 0.110 -> 0.039 | 0.097 -> 0.047 | 0.107 -> 0.039 | 0.105 -> 0.047 |
+| 5 | double | 100000x4 | 16.1 -> 15.4 | 13.5 -> 14.4 | 14.2 -> 15.8 | 13.8 -> 13.1 |
+
+- The coefficients are bit-identical before and after in every case measured.
+- Images of fewer than 8 rows still go row by row: the last line only shows the noise.
+- With `-march=native` the new version is slower than without it (about 66 against 59 ms at degree
+  5). The order of the transposition loops is not the cause; the reason was not found.

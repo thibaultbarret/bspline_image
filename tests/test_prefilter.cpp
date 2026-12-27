@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "bsi/detail/prefilter_rows.hpp"
 #include "bsi/kernel/basis.hpp"
 #include "bsi/kernel/mirror.hpp"
 #include "bsi/kernel/poles.hpp"
@@ -131,6 +132,30 @@ TYPED_TEST(Prefilter, ColumnsMatchLineByLine) {
                 for (std::ptrdiff_t i = width; i < stride; ++i) {
                     ASSERT_EQ(block[static_cast<std::size_t>(j * stride + i)], guard);
                 }
+            }
+        }
+    }
+}
+
+TYPED_TEST(Prefilter, RowsMatchLineByLine) {
+    constexpr int D = TestFixture::degree;
+    for (const std::ptrdiff_t width : {1, 2, 3, 7, 33, 100}) {
+        // Around one and two packets of 8 rows: with and without remaining rows.
+        for (std::ptrdiff_t height = 1; height <= 17; ++height) {
+            std::vector<double> rows(static_cast<std::size_t>(width * height));
+            for (std::ptrdiff_t j = 0; j < height; ++j) {
+                for (std::ptrdiff_t i = 0; i < width; ++i) {
+                    rows[static_cast<std::size_t>(j * width + i)] = smooth_pixel(i, j);
+                }
+            }
+            std::vector<double> expected = rows;
+            for (std::ptrdiff_t j = 0; j < height; ++j) {
+                bsi::prefilter_line<D>(expected.data() + j * width, width, 1);
+            }
+            bsi::detail::prefilter_rows<D>(rows.data(), width, height);
+            for (std::size_t k = 0; k < rows.size(); ++k) {
+                ASSERT_NEAR(rows[k], expected[k], 1e-11)
+                    << "width=" << width << " height=" << height << " k=" << k;
             }
         }
     }
