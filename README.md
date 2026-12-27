@@ -135,7 +135,9 @@ For faster binaries tuned to the host CPU (instructions specific to the build ma
 such as hardware FMA and wider vectors on x86), pass `-DBSI_NATIVE=ON`
 (`pip install . -Ccmake.define.BSI_NATIVE=ON` for the Python module). It only affects the
 tests, examples, benchmarks and Python module, never the installed library, and the
-resulting binaries only run on CPUs compatible with the build machine.
+resulting binaries only run on CPUs compatible with the build machine. On x86, importing the
+Python module on a CPU that lacks AVX, AVX2, FMA or AVX-512 instructions it was built for raises an
+`ImportError`.
 
 CMake presets (`dev`, `release`, `python`, `docs`, `sanitize`, `tsan`; list them with
 `cmake --list-presets`) provide ready-made configurations, also usable from IDEs:

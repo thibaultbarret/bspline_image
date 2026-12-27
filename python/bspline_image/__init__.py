@@ -7,7 +7,28 @@ from typing import Tuple
 import numpy as np
 import numpy.typing as npt
 
-from . import _core
+from . import _cpu
+
+
+def _check_cpu() -> None:
+    """Raise ImportError if ``_core`` may use instructions that this CPU lacks.
+
+    Without this check, the first such instruction would kill the interpreter.
+    """
+    available = _cpu.cpu_features()
+    missing = [name for name in _cpu.build_features() if name not in available]
+    if missing:
+        raise ImportError(
+            "bspline_image was built for another CPU (option BSI_NATIVE or compiler "
+            f"flags): this one does not support {', '.join(missing)}. Reinstall it on "
+            "this machine, from a checkout of the repository: "
+            "pip install --force-reinstall --no-cache-dir ."
+        )
+
+
+_check_cpu()
+
+from . import _core  # noqa: E402
 
 __version__ = "0.1.0"
 __all__ = ["BSplineImage", "__version__"]

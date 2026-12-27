@@ -153,7 +153,8 @@ each task more work, or use C++, when you need the full speed-up.
 The Python module is built with `-O3` (nanobind's `NOMINSIZE` option). For a further gain of
 roughly a quarter in time per subset on the machine used for the measurements, the optional CMake
 option `BSI_NATIVE` (`pip install . -Ccmake.define.BSI_NATIVE=ON` for Python) compiles for the
-host CPU; the resulting binary only runs on compatible CPUs, so it is off by default.
+host CPU; the resulting binary only runs on compatible CPUs, so it is off by default. See
+{ref}`the installation page <installation-native>`.
 
 (user-guide-dic)=
 ## Digital image correlation
