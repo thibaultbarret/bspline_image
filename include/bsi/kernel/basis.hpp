@@ -256,10 +256,9 @@ BSI_HOST_DEVICE inline void derivatives_from_values(const T* v, T* dw) noexcept 
     constexpr T scale = T(1) / T(factorial(Degree - 1));
     for (int k = 0; k <= Degree; ++k) {
         const int j = Degree - k;
-        // Out of range entries are 0. Scaling before the difference vectorises better (clang).
-        const T hi = (j < Degree) ? scale * v[j] : T(0);
-        const T lo = (j >= 1) ? scale * v[j - 1] : T(0);
-        dw[k] = hi - lo;
+        const T hi = (j < Degree) ? v[j] : T(0);  // out of range entries are 0
+        const T lo = (j >= 1) ? v[j - 1] : T(0);
+        dw[k] = scaled_difference(scale, hi, lo);
     }
 }
 

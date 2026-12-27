@@ -91,14 +91,17 @@ int main() {
         const bsi::BSplineImage<double, 5> spline(view);
 
         const double two_pi_over_size = 2.0 * std::numbers::pi / kSize;
-        std::vector<double> deformed(reference.size());
+        std::vector<double> xs(reference.size()), ys(reference.size());
         for (int y = 0; y < kSize; ++y) {
             for (int x = 0; x < kSize; ++x) {
                 const double u = kAmplitudeX * std::sin(two_pi_over_size * y);
                 const double v = kAmplitudeY * std::cos(two_pi_over_size * x);
-                deformed[index_of(x, y)] = spline.value(x - u, y - v);
+                xs[index_of(x, y)] = x - u;
+                ys[index_of(x, y)] = y - v;
             }
         }
+        std::vector<double> deformed(reference.size());
+        spline.values(xs, ys, deformed);  // one batch: faster than one call per pixel
 
         write_pgm("reference.pgm", reference);
         write_pgm("deformed.pgm", deformed);

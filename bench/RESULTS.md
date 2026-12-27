@@ -195,3 +195,54 @@ alternated, minimum of 3 runs of 9 passes), same machine as above:
 - Images of fewer than 8 rows still go row by row: the last line only shows the noise.
 - With `-march=native` the new version is slower than without it (about 66 against 59 ms at degree
   5). The order of the transposition loops is not the cause; the reason was not found.
+
+## v6 batch methods in packets of points (2026-12-27)
+
+The batch methods now compute the weights of 8 points at a time, in plain loops that compilers
+turn into SIMD instructions; the sums over the coefficients stay point by point. Before, no
+compiler vectorised across the points, and `-march=native` gave entirely scalar code with clang.
+
+ns/point before -> after, public batch methods on 300 subsets of 31x31 points under a
+heterogeneous displacement field (1024x1024 image, one thread, `-O3 -DNDEBUG`, both versions
+alternated, minimum of 3 runs of 9 passes), same machine as above. With `-march=native`:
+
+| degree | type | method | Apple clang 21 | clang 23 | GCC 16 |
+|---|---|---|---|---|---|
+| 3 | float | values | 20.9 -> 9.5 | 17.8 -> 15.0 | 14.0 -> 7.0 |
+| 3 | float | values + gradients | 27.0 -> 14.8 | 24.0 -> 18.2 | 20.7 -> 15.0 |
+| 3 | float | + Hessians | 36.8 -> 18.4 | 28.8 -> 21.6 | 23.1 -> 23.6 |
+| 3 | double | values | 21.7 -> 14.5 | 18.0 -> 16.1 | 13.9 -> 8.2 |
+| 3 | double | values + gradients | 28.5 -> 17.6 | 24.5 -> 15.3 | 20.7 -> 14.8 |
+| 3 | double | + Hessians | 38.1 -> 20.9 | 29.1 -> 21.2 | 23.3 -> 22.8 |
+| 5 | float | values | 35.4 -> 14.0 | 33.6 -> 22.2 | 29.3 -> 12.5 |
+| 5 | float | values + gradients | 51.6 -> 20.1 | 49.5 -> 27.3 | 36.7 -> 23.9 |
+| 5 | float | + Hessians | 71.3 -> 33.1 | 54.4 -> 38.8 | 45.7 -> 38.4 |
+| 5 | double | values | 37.0 -> 20.0 | 28.3 -> 30.8 | 28.6 -> 14.4 |
+| 5 | double | values + gradients | 52.4 -> 28.6 | 43.1 -> 31.7 | 41.1 -> 26.8 |
+| 5 | double | + Hessians | 71.9 -> 43.2 | 54.9 -> 41.5 | 48.8 -> 41.6 |
+| 7 | float | values | 59.3 -> 27.1 | 51.0 -> 28.8 | 49.9 -> 20.1 |
+| 7 | double | values | 60.5 -> 31.3 | 54.1 -> 43.2 | 49.0 -> 25.4 |
+| 7 | double | values + gradients | 80.6 -> 48.9 | 76.3 -> 60.5 | 66.8 -> 46.6 |
+
+Without `-march=native`, only two `double` fit in a register and the gain in `double` is smaller:
+
+| degree | type | method | Apple clang 21 | clang 23 | GCC 16 |
+|---|---|---|---|---|---|
+| 3 | double | values | 25.1 -> 17.6 | 25.1 -> 27.5 | 24.7 -> 13.2 |
+| 3 | double | values + gradients | 31.6 -> 27.1 | 27.2 -> 26.1 | 33.8 -> 21.5 |
+| 3 | double | + Hessians | 45.2 -> 38.3 | 37.9 -> 31.9 | 43.9 -> 31.0 |
+| 5 | float | values | 46.7 -> 23.4 | 39.6 -> 34.7 | 42.1 -> 17.1 |
+| 5 | float | values + gradients | 57.6 -> 40.3 | 70.9 -> 37.7 | 58.6 -> 35.7 |
+| 5 | double | values | 43.9 -> 33.1 | 48.2 -> 49.8 | 42.3 -> 26.7 |
+| 5 | double | values + gradients | 54.9 -> 48.8 | 51.9 -> 51.3 | 61.2 -> 60.8 |
+| 5 | double | + Hessians | 76.4 -> 76.0 | 78.8 -> 68.4 | 68.9 -> 56.9 |
+
+- Packets were at least 10 % slower in some cases, which keep the point-by-point loop
+  (`use_packets`): values at degree 1, Hessians at degree 7, and gradients in `double` from degree 5
+  without AVX. The choice does not depend on the compiler: GCC would gain from packets there.
+- Gradients in `double` at degree 4 are slower with clang 23 without `-march=native` (30.3 -> 38.5
+  in this run, 37.4 -> 40.4 in another).
+- The batch methods give the same bits as the point-by-point ones. They also give the same bits
+  as before, except with GCC when the target has FMA, from degree 4: GCC fused one of two products
+  of the derivatives depending on the surrounding code, and the fused product is now imposed.
+- Not measured with MSVC or on ARM, which follow the rule of targets without AVX.

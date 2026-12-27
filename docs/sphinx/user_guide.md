@@ -77,7 +77,9 @@ The point methods are `value`, `gradient`, `value_and_gradient`, `hessian` and
 `values_and_gradients`, `hessians` and `values_gradients_hessians`; in Python `xs` and
 `ys` may have any shape, provided it is identical for both. In C++ the batch methods take
 `std::span`s of identical length and throw `std::invalid_argument` otherwise, before writing
-anything. Values match SciPy: `s.values(xs, ys)` equals
+anything. They give the same results as the point methods, bit for bit, but are usually faster
+because the points are processed several at a time: prefer them whenever the points are known in
+advance. Values match SciPy: `s.values(xs, ys)` equals
 `scipy.ndimage.map_coordinates(img, [ys, xs], order=degree, mode='mirror')` for degrees 0
 to 5.
 
@@ -151,24 +153,23 @@ The window grows as $(n+1)^2$ coefficients, so cost rises with the degree. See
 [`bench/RESULTS.md`](https://github.com/thibaultbarret/bspline_image/blob/main/bench/RESULTS.md) for measured numbers: per-point time is multiplied by about 1.5 to 2.2 from degree 3 to
 degree 5 and rises again towards degree 7, while degree 1 is the cheapest. Building the
 interpolator, prefilter included, is paid once per image: about 90 ms for a 2048 x 2048 image at
-degree 5, the cost of evaluating values and gradients at about 2 million points on the same
-machine. The
+degree 5 before the rows were filtered in packets, about 60 ms since. The
 numbers in [`bench/RESULTS.md`](https://github.com/thibaultbarret/bspline_image/blob/main/bench/RESULTS.md) come from one noisy laptop; treat them qualitatively.
 
 ### The visit pattern
 
 {bsi}`bsi::AnyBSplineImage` selects the degree at runtime, but calling `value()` through
-it dispatches on every call. For a hot loop, dispatch **once** with `visit()` and run the
-loop on the concrete {bsi}`bsi::BSplineImage` type, so the compiler can inline and unroll
-the fixed-length evaluation:
+it dispatches on every call. For a hot loop, dispatch **once** with `visit()` and work on the
+concrete {bsi}`bsi::BSplineImage` type, so the compiler can inline and unroll the fixed-length
+evaluation:
 
 ```{literalinclude} ../../examples/dic_visit.cpp
 :language: cpp
 ```
 
 The callable passed to `visit()` must accept every supported degree and return the same
-type for all of them. The batch methods (`values`, `gradients`, `values_and_gradients`)
-are the alternative when points are already in arrays; they dispatch once per call.
+type for all of them. The batch methods of `AnyBSplineImage` itself also dispatch only once per
+call: `visit()` matters when the loop makes many small calls, or calls the point methods.
 
 ### Hessian for Newton schemes
 

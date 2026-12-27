@@ -38,4 +38,25 @@ BSI_HOST_DEVICE inline T mul_add(T a, T b, T c) noexcept {
     return a * b + c;
 }
 
+/// @brief `scale * a - scale * b`, rounded the same way wherever it is inlined.
+///
+/// GCC fuses one of the two products when the target has FMA, and the one it picks depends on the
+/// surrounding code: the point-by-point and batch evaluations would differ in the last bit. The
+/// fused product is therefore imposed there. Clang never fuses across statements.
+/// @tparam T Floating-point scalar type.
+/// @param scale Common factor.
+/// @param a First term.
+/// @param b Second term.
+/// @return The scaled difference.
+template <class T>
+BSI_HOST_DEVICE inline T scaled_difference(T scale, T a, T b) noexcept {
+    const T lo = scale * b;
+#if defined(__GNUC__) && !defined(__clang__)
+    return mul_add(scale, a, -lo);
+#else
+    const T hi = scale * a;
+    return hi - lo;
+#endif
+}
+
 }  // namespace bsi::detail
