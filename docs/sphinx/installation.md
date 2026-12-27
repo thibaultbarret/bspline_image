@@ -72,8 +72,10 @@ that builds it, let the compiler use all the instructions of its CPU:
 The gain depends on the compiler, the degree and the type; it is measured in `bench/RESULTS.md`.
 MSVC ignores the option.
 
-A module built this way may not run on another CPU. On x86, importing it there raises an
-`ImportError` that names the missing instruction sets (AVX, AVX2, FMA and AVX-512 are checked).
+A module built this way may not run on another CPU. On x86, with GCC or clang on Linux and macOS,
+importing it on a CPU that lacks AVX, AVX2, FMA or the main AVX-512 sets (F, BW, CD, DQ, VL) it was
+built for raises an `ImportError` that names them. Other instruction sets are not checked: the
+interpreter may then be killed with `Illegal instruction`.
 Reinstall it on that machine, from a checkout (this gives the portable module; add the option again
 to build for the new CPU):
 
@@ -85,8 +87,8 @@ On a **cluster whose nodes have different CPUs**, either keep the default, or cr
 environment per type of node, each built on a node of that type. The login node often has another
 CPU than the compute nodes.
 
-The option only applies to the command that gives it: without it, the same command installs the
-portable module again.
+Without the option, the same command installs the portable module again. (With
+`--no-build-isolation`, pass `-Ccmake.define.BSI_NATIVE=OFF` explicitly.)
 
 This option does not concern C++ projects that use the library: they choose their own compiler
 flags, for example `-march=native`.

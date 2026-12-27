@@ -4,8 +4,10 @@
 
 extern const char* const bsi_build_features[];
 
-/// Instruction sets that the compiler could use in `_core`, null-terminated.
+/// Instruction sets that the compiler could use in `_core`, null-terminated. Empty where `_cpu`
+/// cannot query the CPU (same condition as in cpu.cpp): nothing is checked there.
 const char* const bsi_build_features[] = {
+#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
 #ifdef __AVX__
     "AVX",
 #endif
@@ -29,5 +31,6 @@ const char* const bsi_build_features[] = {
 #endif
 #ifdef __AVX512VL__
     "AVX512VL",
+#endif
 #endif
     nullptr};

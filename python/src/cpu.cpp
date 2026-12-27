@@ -17,7 +17,7 @@ nb::list build_features() {
     return names;
 }
 
-/// Same names as `bsi_build_features`; always empty with MSVC, which ignores BSI_NATIVE.
+/// Same names as `bsi_build_features`, for the CPU that runs this code.
 nb::list cpu_features() {
     nb::list names;
 #if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))

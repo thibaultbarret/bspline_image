@@ -19,9 +19,9 @@ def _check_cpu() -> None:
     missing = [name for name in _cpu.build_features() if name not in available]
     if missing:
         raise ImportError(
-            "bspline_image was built for another CPU (option BSI_NATIVE): this one does "
-            f"not support {', '.join(missing)}. Reinstall it on this machine, from a "
-            "checkout of the repository: "
+            "bspline_image was built for another CPU (option BSI_NATIVE or compiler "
+            f"flags): this one does not support {', '.join(missing)}. Reinstall it on "
+            "this machine, from a checkout of the repository: "
             "pip install --force-reinstall --no-cache-dir ."
         )
 

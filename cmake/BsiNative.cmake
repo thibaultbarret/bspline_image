@@ -22,15 +22,24 @@ if(BSI_NATIVE)
 
     if(_bsi_native_flag)
       target_compile_options(bsi_native INTERFACE ${_bsi_native_flag})
-      # The flag reads the same on every machine: without this definition, a build directory reused
-      # on another CPU would keep the objects compiled for the first one.
+      # The flag reads the same on every machine: without this definition, configuring a build
+      # directory again on another CPU would keep the objects compiled for the first one.
       file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/bsi_empty.cpp" "")
+      # CXX="launcher compiler" is split by CMake into the compiler and this first argument.
+      separate_arguments(_bsi_cxx_arg1 NATIVE_COMMAND "${CMAKE_CXX_COMPILER_ARG1}")
       execute_process(
-        COMMAND ${CMAKE_CXX_COMPILER} ${_bsi_native_flag} -dM -E "${CMAKE_CURRENT_BINARY_DIR}/bsi_empty.cpp"
+        COMMAND ${CMAKE_CXX_COMPILER} ${_bsi_cxx_arg1} ${_bsi_native_flag} -dM -E
+                "${CMAKE_CURRENT_BINARY_DIR}/bsi_empty.cpp"
+        RESULT_VARIABLE _bsi_native_result
         OUTPUT_VARIABLE _bsi_native_macros
         ERROR_QUIET)
-      string(SHA1 _bsi_native_id "${_bsi_native_macros}")
-      target_compile_definitions(bsi_native INTERFACE BSI_NATIVE_ID=${_bsi_native_id})
+      if(_bsi_native_result EQUAL 0)
+        string(SHA1 _bsi_native_id "${_bsi_native_macros}")
+        target_compile_definitions(bsi_native INTERFACE BSI_NATIVE_ID=${_bsi_native_id})
+      else()
+        message(WARNING
+          "BSI_NATIVE: CPU not identified; delete the build directory before reusing it on another machine")
+      endif()
       message(STATUS
         "BSI_NATIVE: ${_bsi_native_flag} (binaries only run on CPUs compatible with this machine)")
     else()
