@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "bsi/config.hpp"
+#include "bsi/detail/prefilter_rows.hpp"
 #include "bsi/kernel/evaluate.hpp"
 #include "bsi/kernel/mirror.hpp"
 #include "bsi/kernel/prefilter.hpp"
@@ -310,9 +311,7 @@ private:
                     static_cast<double>(pixels.at(i, j));
             }
         }
-        for (std::ptrdiff_t j = 0; j < height_; ++j) {
-            prefilter_line<Degree>(work.data() + j * width_, width_, 1);
-        }
+        detail::prefilter_rows<Degree>(work.data(), width_, height_);
         prefilter_columns<Degree>(work.data(), width_, height_, width_);
 
         storage_.assign(static_cast<std::size_t>(stride * (height_ + 2 * pad)), T(0));
