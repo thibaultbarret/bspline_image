@@ -81,10 +81,11 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
-  native:
-    # Fused multiply-add and AVX only appear with -march=native: this is where the batch methods
-    # could stop being bit-identical to the point-by-point ones.
-    name: native CPU (${{ matrix.cc }} Release)
+  avx2:
+    # Fused multiply-add and AVX are off by default on x86: this is where the batch methods could
+    # stop being bit-identical to the point-by-point ones. A fixed instruction set rather than
+    # BSI_NATIVE, because the runners do not all have the same CPU.
+    name: AVX2 and FMA (${{ matrix.cc }} Release)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -104,9 +105,7 @@ jobs:
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          -DBSI_WARNINGS_AS_ERRORS=ON -DBSI_NATIVE=ON
-      - name: Check that the compiler targets AVX and FMA
-        run: $CXX -march=native -dM -E -x c++ /dev/null | grep -E '__AVX2__|__FMA__'
+          -DBSI_WARNINGS_AS_ERRORS=ON -DCMAKE_CXX_FLAGS=-march=x86-64-v3
       - name: Build
         run: cmake --build build
       - name: Test

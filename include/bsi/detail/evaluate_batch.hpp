@@ -222,9 +222,9 @@ inline bool packet_inside(CoeffView<const T> c, const T* x, const T* y) noexcept
 template <class T, int Degree, int Order, class Store>
 void evaluate_batch(CoeffView<const T> c, const T* xs, const T* ys, std::size_t n, Store store) {
     std::size_t k = 0;
-    if (use_packets<T, Degree, Order> && c.width <= max_packet_side &&
-        c.height <= max_packet_side) {
-        for (; n - k >= point_packet; k += point_packet) {
+    if constexpr (use_packets<T, Degree, Order>) {
+        const bool small = c.width <= max_packet_side && c.height <= max_packet_side;
+        for (; small && n - k >= point_packet; k += point_packet) {
             if (packet_inside(c, xs + k, ys + k)) {
                 const PacketWeights<T, Degree, Order> px(xs + k);
                 const PacketWeights<T, Degree, Order> py(ys + k);
