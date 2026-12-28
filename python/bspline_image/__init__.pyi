@@ -22,7 +22,7 @@ class BSplineImage:
         img: 2D array-like. uint8, uint16, float32 and float64 (native byte
             order) are used as is; any other dtype is converted to float64.
         degree: spline degree, 0 to 7 (``ValueError`` otherwise).
-        dtype: coefficient/evaluation precision, float64 or float32. With
+        dtype: coefficient/evaluation precision, float64 (default) or float32. With
             float32 the coordinates are also rounded to float32 (precision
             about 1e-3 px around x = 4000); use float64 for large images.
         n_threads: largest number of threads used by the construction.
