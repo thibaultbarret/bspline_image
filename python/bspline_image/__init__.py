@@ -127,18 +127,22 @@ class BSplineImage:
 
     @property
     def degree(self) -> int:
+        """Spline degree, 0 to 7."""
         return self._impl.degree
 
     @property
     def width(self) -> int:
+        """Number of columns of the image."""
         return self._impl.width
 
     @property
     def height(self) -> int:
+        """Number of rows of the image."""
         return self._impl.height
 
     @property
     def dtype(self) -> np.dtype:
+        """Coefficient and evaluation precision, float32 or float64."""
         return self._dtype
 
     def value(self, x: float, y: float) -> float:
@@ -223,6 +227,8 @@ class BSplineImage:
         ``xs`` and ``ys`` must have identical shapes (no broadcasting). Returns
         an array of that shape and of ``dtype``; 0-d inputs give a 0-d array.
         NaN where a coordinate is non-finite.
+
+        At most ``n_threads`` threads are used; the results do not depend on it.
         """
         (v,) = self._evaluate(self._impl.values, 1, xs, ys, n_threads)
         return v
@@ -234,6 +240,8 @@ class BSplineImage:
 
         ``xs`` and ``ys`` must have identical shapes (no broadcasting); the
         outputs have that shape, and 0-d inputs give 0-d arrays.
+
+        At most ``n_threads`` threads are used; the results do not depend on it.
         """
         return self._evaluate(self._impl.gradients, 2, xs, ys, n_threads)
 
@@ -244,6 +252,8 @@ class BSplineImage:
 
         ``xs`` and ``ys`` must have identical shapes (no broadcasting); the
         outputs have that shape, and 0-d inputs give 0-d arrays.
+
+        At most ``n_threads`` threads are used; the results do not depend on it.
         """
         return self._evaluate(self._impl.values_and_gradients, 3, xs, ys, n_threads)
 
@@ -256,6 +266,8 @@ class BSplineImage:
         outputs have that shape, and 0-d inputs give 0-d arrays.
         Degree 3 or more is recommended (5 for Newton-type refinement); degree 1
         has ``dxx = dyy = 0`` and a piecewise constant ``dxy``.
+
+        At most ``n_threads`` threads are used; the results do not depend on it.
         """
         return self._evaluate(self._impl.hessians, 3, xs, ys, n_threads)
 
@@ -268,6 +280,8 @@ class BSplineImage:
         outputs have that shape, and 0-d inputs give 0-d arrays.
         Degree 3 or more is recommended (5 for Newton-type refinement); degree 1
         has ``dxx = dyy = 0`` and a piecewise constant ``dxy``.
+
+        At most ``n_threads`` threads are used; the results do not depend on it.
         """
         return self._evaluate(
             self._impl.values_gradients_hessians, 6, xs, ys, n_threads
