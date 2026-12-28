@@ -107,8 +107,8 @@ For degree n, evaluation reads (n + 1)^2 coefficients.
 
 ## Documentation
 
-The documentation (installation, user guide, theory, GPU kernels) is a Sphinx site published
-at <https://thibaultbarret.github.io/bspline_image/>; the Doxygen API reference lives under
+The documentation (installation, user guide, Python API, theory, GPU kernels) is a Sphinx site
+published at <https://thibaultbarret.github.io/bspline_image/>; the Doxygen API reference lives under
 `/api/` at the same address. To build both locally (needs Doxygen and Python 3.12 or newer):
 
 ```sh

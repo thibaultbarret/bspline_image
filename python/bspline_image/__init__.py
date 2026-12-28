@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """B-spline image interpolation for sub-pixel grey-level values, gradients and Hessians."""
 
+from __future__ import annotations
+
 import operator
 from typing import Tuple
 
