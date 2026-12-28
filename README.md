@@ -107,8 +107,8 @@ For degree n, evaluation reads (n + 1)^2 coefficients.
 
 ## Documentation
 
-The documentation (installation, user guide, theory, GPU kernels) is a Sphinx site published
-at <https://thibaultbarret.github.io/bspline_image/>; the Doxygen API reference lives under
+The documentation (installation, user guide, Python API, theory, GPU kernels) is a Sphinx site
+published at <https://thibaultbarret.github.io/bspline_image/>; the Doxygen API reference lives under
 `/api/` at the same address. To build both locally (needs Doxygen and Python 3.12 or newer):
 
 ```sh
@@ -153,15 +153,23 @@ Presets export `compile_commands.json`, which clangd finds through `.clangd`: co
 `dev` once (and `python` for the bindings) and any clangd-based editor gets completion and
 diagnostics, GoogleTest and nanobind included.
 
-C++ sources follow `.clang-format`, and CI rejects unformatted files. Use the pinned
-clang-format version so that local results match the check:
+C++ sources follow `.clang-format`, Python follows `ruff format` with its default settings,
+and CI rejects unformatted files. Use the pinned versions so that local results match the check:
 
 ```sh
 python3 -m venv build/fmt-venv && build/fmt-venv/bin/pip install -r requirements-format.txt
 git ls-files '*.hpp' '*.cpp' | xargs build/fmt-venv/bin/clang-format -i
+git ls-files '*.py' '*.pyi' | xargs build/fmt-venv/bin/ruff format
 ```
 
-To hide the bulk reformatting commit from `git blame`:
+After any change to the signatures or docstrings of `python/bspline_image/__init__.py`,
+regenerate its type stub, `__init__.pyi`, which CI compares too:
+
+```sh
+PATH="$PWD/build/fmt-venv/bin:$PATH" tools/generate_python_stub.sh
+```
+
+To hide the bulk reformatting commits from `git blame`:
 `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 Examples are built by default (`build/examples/quickstart`, `build/examples/synthetic_image`,

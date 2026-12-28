@@ -33,8 +33,6 @@ def test_matches_scipy_mirror(degree):
     xs, ys = random_points()
     s = bsi.BSplineImage(img, degree=degree)
 
-    expected = scipy_ndimage.map_coordinates(
-        img, [ys, xs], order=degree, mode="mirror"
-    )
+    expected = scipy_ndimage.map_coordinates(img, [ys, xs], order=degree, mode="mirror")
 
     np.testing.assert_allclose(s.values(xs, ys), expected, rtol=0, atol=1e-9)

@@ -234,9 +234,7 @@ def test_batch_fast_path_matches_generic_path(dtype):
     ys = rng.uniform(0, 22, 50).astype(dtype)
     direct = s.values_gradients_hessians(xs, ys)
     generic = s.values_gradients_hessians(xs.tolist(), ys.tolist())
-    strided = s.values_gradients_hessians(
-        np.repeat(xs, 2)[::2], np.repeat(ys, 2)[::2]
-    )
+    strided = s.values_gradients_hessians(np.repeat(xs, 2)[::2], np.repeat(ys, 2)[::2])
     for a, b, c in zip(direct, generic, strided):
         assert a.dtype == np.dtype(dtype) and a.shape == (50,)
         np.testing.assert_array_equal(a, b)

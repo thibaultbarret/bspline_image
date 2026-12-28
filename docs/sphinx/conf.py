@@ -27,12 +27,22 @@ copyright = "2026, Thibault BARRET"
 
 extensions = [
     "myst_nb",
+    "sphinx.ext.autodoc",
     "sphinx.ext.mathjax",
+    "sphinx.ext.napoleon",
     "sphinxcontrib.bibtex",
     "sphinxcontrib.doxylink",
 ]
 
 myst_enable_extensions = ["dollarmath", "amsmath", "colon_fence"]
+
+autodoc_member_order = "bysource"
+autodoc_preserve_defaults = True
+# Keep these names in the signatures, instead of the private numpy types they stand for.
+autodoc_type_aliases = {
+    "npt.ArrayLike": "numpy.typing.ArrayLike",
+    "npt.DTypeLike": "numpy.typing.DTypeLike",
+}
 
 templates_path = ["_templates"]
 html_theme = "sphinx_rtd_theme"
