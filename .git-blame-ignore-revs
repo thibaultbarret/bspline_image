@@ -1,3 +1,5 @@
 # Bulk reformatting commits, skipped by git blame (git config blame.ignoreRevsFile .git-blame-ignore-revs).
 # style: apply clang-format to all C++ sources
 f8c4187bea76137dc740e89d6d16e712b47f5fff
+# style: format Python with ruff
+1d194a36c1db98852c5f78b1cda6f71c85076a84

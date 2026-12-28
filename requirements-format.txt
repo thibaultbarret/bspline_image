@@ -1,3 +1,4 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Pinned so that local formatting and the CI check agree.
 clang-format==23.1.5
+ruff==0.17.8

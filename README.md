@@ -153,15 +153,16 @@ Presets export `compile_commands.json`, which clangd finds through `.clangd`: co
 `dev` once (and `python` for the bindings) and any clangd-based editor gets completion and
 diagnostics, GoogleTest and nanobind included.
 
-C++ sources follow `.clang-format`, and CI rejects unformatted files. Use the pinned
-clang-format version so that local results match the check:
+C++ sources follow `.clang-format`, Python follows `ruff format` with its default settings,
+and CI rejects unformatted files. Use the pinned versions so that local results match the check:
 
 ```sh
 python3 -m venv build/fmt-venv && build/fmt-venv/bin/pip install -r requirements-format.txt
 git ls-files '*.hpp' '*.cpp' | xargs build/fmt-venv/bin/clang-format -i
+git ls-files '*.py' '*.pyi' | xargs build/fmt-venv/bin/ruff format
 ```
 
-To hide the bulk reformatting commit from `git blame`:
+To hide the bulk reformatting commits from `git blame`:
 `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 Examples are built by default (`build/examples/quickstart`, `build/examples/synthetic_image`,
