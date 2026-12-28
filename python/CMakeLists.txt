@@ -26,12 +26,4 @@ set_target_properties(bsi_build_features PROPERTIES POSITION_INDEPENDENT_CODE ON
 target_link_libraries(bsi_build_features PRIVATE bsi_native)
 nanobind_add_module(_cpu NB_STATIC NOMINSIZE src/cpu.cpp $<TARGET_OBJECTS:bsi_build_features>)
 
-nanobind_add_stub(_core_stub
-  MODULE _core
-  OUTPUT _core.pyi
-  PYTHON_PATH $<TARGET_FILE_DIR:_core>
-  DEPENDS _core)
-
 install(TARGETS _core _cpu LIBRARY DESTINATION bspline_image COMPONENT python)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/_core.pyi
-  DESTINATION bspline_image COMPONENT python)

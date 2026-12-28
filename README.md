@@ -162,6 +162,13 @@ git ls-files '*.hpp' '*.cpp' | xargs build/fmt-venv/bin/clang-format -i
 git ls-files '*.py' '*.pyi' | xargs build/fmt-venv/bin/ruff format
 ```
 
+After any change to the signatures or docstrings of `python/bspline_image/__init__.py`,
+regenerate its type stub, `__init__.pyi`, which CI compares too:
+
+```sh
+PATH="$PWD/build/fmt-venv/bin:$PATH" tools/generate_python_stub.sh
+```
+
 To hide the bulk reformatting commits from `git blame`:
 `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
