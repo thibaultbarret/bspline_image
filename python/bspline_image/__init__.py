@@ -269,4 +269,6 @@ class BSplineImage:
         Degree 3 or more is recommended (5 for Newton-type refinement); degree 1
         has ``dxx = dyy = 0`` and a piecewise constant ``dxy``.
         """
-        return self._evaluate(self._impl.values_gradients_hessians, 6, xs, ys, n_threads)
+        return self._evaluate(
+            self._impl.values_gradients_hessians, 6, xs, ys, n_threads
+        )

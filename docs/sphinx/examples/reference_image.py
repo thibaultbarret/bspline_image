@@ -30,11 +30,29 @@ def plot_subset_context(image: np.ndarray, centre: tuple[int, int], half_size: i
     low, high = -half_size - 0.5, half_size + 0.5  # pixel edges around the subset
     fig, (full, detail) = plt.subplots(1, 2, figsize=(9, 4.4), width_ratios=(1.15, 1))
     full.imshow(image, cmap="gray", vmin=0, vmax=GREY_LEVELS)
-    full.add_patch(Rectangle((cx + low, cy + low), high - low, high - low, fill=False, edgecolor="tab:red", linewidth=1.5))
+    full.add_patch(
+        Rectangle(
+            (cx + low, cy + low),
+            high - low,
+            high - low,
+            fill=False,
+            edgecolor="tab:red",
+            linewidth=1.5,
+        )
+    )
     full.set_title("Reference speckle and subset")
     pad = 2 * half_size  # the detail shows the subset with a margin of pixels around it
     detail.imshow(image, cmap="gray", vmin=0, vmax=GREY_LEVELS, interpolation="nearest")
-    detail.add_patch(Rectangle((cx + low, cy + low), high - low, high - low, fill=False, edgecolor="tab:red", linewidth=1.5))
+    detail.add_patch(
+        Rectangle(
+            (cx + low, cy + low),
+            high - low,
+            high - low,
+            fill=False,
+            edgecolor="tab:red",
+            linewidth=1.5,
+        )
+    )
     detail.set_xlim(cx - pad, cx + pad)
     detail.set_ylim(cy + pad, cy - pad)
     detail.set_title(f"Detail: {2 * half_size + 1} x {2 * half_size + 1} pixel subset")
@@ -61,7 +79,9 @@ STRAIN = 0.01  # axial strain along y
 POISSON = 0.3  # transverse strain is -POISSON * STRAIN along x
 SPLINE_DEGREE = 7  # degree of the interpolant that generates the deformed image
 ELEMENT_CENTRE = (IMAGE_SIZE - 1) / 2  # x0 = y0, the fixed centre of the element
-ELEMENT_FIRST = IMAGE_SIZE // 2 - ELEMENT_SIZE // 2  # first pixel of the element in the image
+ELEMENT_FIRST = (
+    IMAGE_SIZE // 2 - ELEMENT_SIZE // 2
+)  # first pixel of the element in the image
 
 # Natural coordinates (s, t) of the nodes, counter-clockwise from the top-left corner.
 NODES_ST = np.array([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])
@@ -81,7 +101,9 @@ def q4_map(s, t, nodes: np.ndarray):
 
 def tension_displacement(x, y):
     """Theoretical displacement ``(u, v)`` of uniaxial tension along y, the centre being fixed."""
-    return -POISSON * STRAIN * (np.asarray(x) - ELEMENT_CENTRE), STRAIN * (np.asarray(y) - ELEMENT_CENTRE)
+    return -POISSON * STRAIN * (np.asarray(x) - ELEMENT_CENTRE), STRAIN * (
+        np.asarray(y) - ELEMENT_CENTRE
+    )
 
 
 def element_nodes() -> tuple[np.ndarray, np.ndarray]:
@@ -94,7 +116,9 @@ def element_nodes() -> tuple[np.ndarray, np.ndarray]:
 
 def natural_coordinates(x, y, nodes: np.ndarray):
     """Natural coordinates ``(s, t)`` of the positions ``(x, y)`` in an element with rectangular ``nodes``."""
-    return (x - nodes[0, 0]) / (nodes[1, 0] - nodes[0, 0]), (y - nodes[0, 1]) / (nodes[3, 1] - nodes[0, 1])
+    return (x - nodes[0, 0]) / (nodes[1, 0] - nodes[0, 0]), (y - nodes[0, 1]) / (
+        nodes[3, 1] - nodes[0, 1]
+    )
 
 
 def make_element_pair(speckle: np.ndarray):

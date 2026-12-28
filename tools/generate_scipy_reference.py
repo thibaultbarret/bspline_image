@@ -5,6 +5,7 @@ Usage (never run by CMake; the generated file is committed):
     python3 -m venv .venv-tools && .venv-tools/bin/pip install numpy scipy
     .venv-tools/bin/python -I tools/generate_scipy_reference.py > tests/data/scipy_reference.inc
 """
+
 import math
 import sys
 
@@ -20,7 +21,9 @@ PER_LINE = 4
 
 
 def smooth_pixel(i, j):
-    return 100.0 + 50.0 * math.sin(0.7 * i + 0.3 * j) + 30.0 * math.cos(0.45 * j - 0.2 * i)
+    return (
+        100.0 + 50.0 * math.sin(0.7 * i + 0.3 * j) + 30.0 * math.cos(0.45 * j - 0.2 * i)
+    )
 
 
 def near_half_integer(v):
@@ -40,14 +43,19 @@ def draw_points(rng):
 
 
 def fmt_lines(values, indent):
-    chunks = [", ".join("%.17g" % v for v in values[k:k + PER_LINE])
-              for k in range(0, len(values), PER_LINE)]
+    chunks = [
+        ", ".join("%.17g" % v for v in values[k : k + PER_LINE])
+        for k in range(0, len(values), PER_LINE)
+    ]
     return (",\n" + indent).join(chunks)
 
 
 def fmt_array(name, values):
     return "inline constexpr double %s[%d] = {\n    %s};\n" % (
-        name, len(values), fmt_lines(values, "    "))
+        name,
+        len(values),
+        fmt_lines(values, "    "),
+    )
 
 
 def main():
@@ -60,7 +68,9 @@ def main():
     rows = []
     for order in range(MAX_ORDER + 1):
         # SciPy coordinate order is (row, col) = (y, x).
-        vals = map_coordinates(img, [ys, xs], order=order, mode="mirror", prefilter=True)
+        vals = map_coordinates(
+            img, [ys, xs], order=order, mode="mirror", prefilter=True
+        )
         rows.append("    {" + fmt_lines(vals, "     ") + "}")
 
     out = [

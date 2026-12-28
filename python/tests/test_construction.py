@@ -62,7 +62,11 @@ def test_column_strided_and_fortran_views():
 
 @pytest.mark.parametrize("bad", [np.int32, np.bool_, ">f8"])
 def test_other_dtypes_converted(bad):
-    img = np.clip(smooth(17, 23), 0, 1).astype(bad) if bad is np.bool_ else smooth(17, 23).astype(bad)
+    img = (
+        np.clip(smooth(17, 23), 0, 1).astype(bad)
+        if bad is np.bool_
+        else smooth(17, 23).astype(bad)
+    )
     got = bsi.BSplineImage(img)
     ref = bsi.BSplineImage(img.astype(np.float64))
     for x, y in [(0.3, 0.7), (5.5, 4.25), (20.1, 10.9)]:

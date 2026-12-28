@@ -10,12 +10,15 @@ SIZE = 96
 HALF_SIZE = 15  # the subset is (2 * HALF_SIZE + 1) pixels wide
 SPECKLE_SEED = 11
 
-_speckle = make_speckle(n_spots=450, radius=2.0, extent=(SIZE - 1, SIZE - 1), seed=SPECKLE_SEED)
+_speckle = make_speckle(
+    n_spots=450, radius=2.0, extent=(SIZE - 1, SIZE - 1), seed=SPECKLE_SEED
+)
 reference = sample(_speckle, SIZE, SIZE)
 
 _centre = SIZE // 2
 _rows, _cols = np.mgrid[
-    _centre - HALF_SIZE : _centre + HALF_SIZE + 1, _centre - HALF_SIZE : _centre + HALF_SIZE + 1
+    _centre - HALF_SIZE : _centre + HALF_SIZE + 1,
+    _centre - HALF_SIZE : _centre + HALF_SIZE + 1,
 ]
 subset_x = _cols.ravel().astype(np.float64)
 subset_y = _rows.ravel().astype(np.float64)
