@@ -15,8 +15,8 @@ and its gradient are needed millions of times.
 - **Optional threads** for construction and batch evaluation (`n_threads`, 1 by default).
 - **No dependency** beyond the C++20 standard library and the system's threads.
 
-Pixels are `std::uint8_t`, `std::uint16_t`, `float` or `double`. Pixel (i, j) sits at
-coordinate (x = i, y = j).
+Pixels are `std::uint8_t`, `std::uint16_t`, `float` or `double`. x is the column
+index and y the row index, from the top left pixel (see {doc}`user_guide`).
 
 ```{toctree}
 :maxdepth: 2

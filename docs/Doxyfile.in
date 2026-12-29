@@ -29,8 +29,10 @@ GENERATE_LATEX         = NO
 USE_MATHJAX            = YES
 MATHJAX_VERSION        = MathJax_3
 
-# No Graphviz dependency: some Doxygen builds (e.g. Ubuntu's) default to HAVE_DOT = YES.
-HAVE_DOT               = NO
+# Class, include and module graphs, and the @dotfile figures (needs Graphviz).
+HAVE_DOT               = YES
+DOT_IMAGE_FORMAT       = svg
+DOTFILE_DIRS           = "@PROJECT_SOURCE_DIR@/docs/figures"
 
 QUIET                  = YES
 WARNINGS               = YES

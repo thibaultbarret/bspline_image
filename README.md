@@ -89,8 +89,8 @@ xs, ys = np.array([1.5, 2.5]), np.array([3.5, 4.5])
 v, dx, dy, dxx, dxy, dyy = spline.values_gradients_hessians(xs, ys)   # degree >= 3 advised
 ```
 
-Images are indexed `img[y, x]`: x is the column and y the row, so pixel `img[y, x]` sits at
-coordinate (x, y). Batch methods take `xs` and `ys` arrays of identical shape. Values match
+x is the column index (to the right) and y the row index (downwards), as in `imshow`: pixel
+`img[y, x]` sits at coordinate (x, y). Batch methods take `xs` and `ys` arrays of identical shape. Values match
 SciPy: `s.values(xs, ys)` equals
 `scipy.ndimage.map_coordinates(img, [ys, xs], order=degree, mode='mirror')` for degrees 0
 to 5.
@@ -109,7 +109,7 @@ For degree n, evaluation reads (n + 1)^2 coefficients.
 
 The documentation (installation, user guide, Python API, theory, GPU kernels) is a Sphinx site
 published at <https://thibaultbarret.github.io/bspline_image/>; the Doxygen API reference lives under
-`/api/` at the same address. To build both locally (needs Doxygen and Python 3.12 or newer):
+`/api/` at the same address. To build both locally (needs Doxygen, Graphviz and Python 3.12 or newer):
 
 ```sh
 python3 -m venv .venv

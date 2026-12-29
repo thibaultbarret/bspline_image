@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Axes of an image. Used by the Doxygen reference (@dotfile) and by the Sphinx user guide.
+digraph image_axes {
+  bgcolor="white";
+  node [shape=plaintext, fontname="Helvetica", fontsize=12];
+  axes [label=<
+    <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" COLOR="#8a94a6">
+      <TR>
+        <TD BORDER="0"></TD>
+        <TD BORDER="0" COLSPAN="4"><B>x: column index &#8594;</B></TD>
+      </TR>
+      <TR>
+        <TD BORDER="0"><B>y: row index &#8595;</B></TD>
+        <TD BORDER="0">x = 0</TD>
+        <TD BORDER="0">x = 1</TD>
+        <TD BORDER="0">x = 2</TD>
+        <TD BORDER="0">x = 3</TD>
+      </TR>
+      <TR>
+        <TD BORDER="0">y = 0</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+      </TR>
+      <TR>
+        <TD BORDER="0">y = 1</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#f6c177"><B>P</B></TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+      </TR>
+      <TR>
+        <TD BORDER="0">y = 2</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+        <TD WIDTH="46" HEIGHT="46" FIXEDSIZE="TRUE" BGCOLOR="#eef2f7">&#8226;</TD>
+      </TR>
+      <TR>
+        <TD BORDER="0"></TD>
+        <TD BORDER="0" COLSPAN="4">P: column 2, row 1, so (x, y) = (2, 1)</TD>
+      </TR>
+    </TABLE>
+  >];
+}

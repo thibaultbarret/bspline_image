@@ -18,6 +18,7 @@ namespace bsi {
 ///
 /// Aggregate: `ImageView<const float>{data, width, height, stride}`. `stride` equals `width` for a
 /// contiguous image, and is larger for a region of interest or an image with padded rows.
+/// See @ref image_axes for the directions of x and y.
 /// @tparam P Pixel type (may be const-qualified).
 template <class P>
 struct ImageView {

@@ -95,8 +95,8 @@ flags, for example `-march=native`.
 
 ## Building this documentation
 
-The site is built with Sphinx and the API reference with Doxygen (Doxygen must be
-available from your system package manager). The documentation toolchain needs Python 3.12
+The site is built with Sphinx and the API reference with Doxygen and Graphviz (install
+both with your system package manager). The documentation toolchain needs Python 3.12
 or newer (Sphinx 9.1.1, `tomllib`). The Python module must be installed in the same
 environment, because the pages execute examples that import it:
 
