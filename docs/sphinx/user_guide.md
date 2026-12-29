@@ -33,8 +33,30 @@ by symmetry.
 Supported pixel types are `std::uint8_t`, `std::uint16_t`, `float` and `double`. A
 {bsi}`bsi::ImageView` describes row-major data with a width, a height and a stride.
 
-Pixel (i, j) sits at coordinate (x = i, y = j): x is the column and y the row. In
-numpy, `image[y, x]` sits at (x, y).
+x is the **column index** and grows to the right; y is the **row index** and grows downwards:
+
+```{graphviz} ../figures/image_axes.dot
+:caption: Axes of a 4 x 3 image (width 4, height 3). The dots are the pixel centres.
+:alt: Grid of 4 columns and 3 rows, x to the right, y downwards, pixel P at x = 2 and y = 1
+```
+
+Along a row, x varies and y is fixed: this is why the row index is y. Every method takes x
+first, then y, and derivatives come in the same order (`dx`, then `dy`). Only direct access to
+the array is reversed, because numpy indexes the row first:
+
+```python
+img[1, 2]                   # img[y, x]: row 1, column 2, the pixel P
+spline.value(2, 1)          # value(x, y): the same pixel
+height, width = img.shape
+```
+
+These are the axes of `matplotlib.pyplot.imshow` with its default settings. Two
+differences are possible with other tools:
+
+- **y axis upwards**, as in most finite element models: use
+  `y_up = (height - 1) - y`, and change the sign of `dy`, `dxy` and vertical displacements.
+- **Origin at the corner of the first pixel**: here (0, 0) is its centre. Subtract 0.5 from
+  coordinates measured from the corner.
 
 ## Evaluating
 

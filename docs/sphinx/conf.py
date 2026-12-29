@@ -28,6 +28,7 @@ copyright = "2026, Thibault BARRET"
 extensions = [
     "myst_nb",
     "sphinx.ext.autodoc",
+    "sphinx.ext.graphviz",
     "sphinx.ext.mathjax",
     "sphinx.ext.napoleon",
     "sphinxcontrib.bibtex",
@@ -35,6 +36,8 @@ extensions = [
 ]
 
 myst_enable_extensions = ["dollarmath", "amsmath", "colon_fence"]
+
+graphviz_output_format = "svg"
 
 autodoc_member_order = "bysource"
 autodoc_preserve_defaults = True

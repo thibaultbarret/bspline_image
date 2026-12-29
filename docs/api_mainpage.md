@@ -25,11 +25,21 @@ Include `bsi/bsi.hpp` to get everything.
 
 ## Conventions
 
-- **Coordinates.** Pixel (i, j) sits at (x = i, y = j): x is the column, y the row.
+- **Coordinates.** x is the column index and grows to the right, y is the row index and grows
+  downwards. (0, 0) is the centre of the first pixel. See @ref image_axes.
 - **Outside the image.** Coordinates are folded back by mirror symmetry about the first and last
   pixels, without repeating them (``mode='mirror'`` in SciPy). See @ref mirror.
 - **Not finite.** A NaN or infinite coordinate gives NaN results.
 - **Errors.** Constructors and batch methods throw `std::invalid_argument` on invalid arguments.
   Point evaluation and the @ref kernel never throw.
 - **Threads.** Evaluation methods are `const` and share no hidden state: any number of threads may
-  read the same object. The library starts no thread itself.
+  read the same object. The library starts
+  threads only if you pass `n_threads` greater than 1.
+
+## Image axes {#image_axes}
+
+@dotfile image_axes.dot "Axes of a 4 x 3 image (width 4, height 3); the dots are the pixel centres"
+
+Along a row, x varies and y is fixed, so the row index is y. Every function takes x first, then y,
+and derivatives come in the same order (`dx`, then `dy`). The storage is row-major: pixel (x, y) is
+`data[y * stride + x]`.

@@ -91,7 +91,8 @@ def _normalise_image(img: npt.ArrayLike) -> np.ndarray:
 class BSplineImage:
     """B-spline interpolant of a 2D image.
 
-    Coordinates are (x = column, y = row): pixel ``img[y, x]`` sits at (x, y).
+    Coordinates are (x = column index, y = row index), x to the right and y downwards:
+    pixel ``img[y, x]`` sits at (x, y), and (0, 0) is the centre of the first pixel.
 
     Construction and the batch methods accept ``n_threads``, the largest number of
     threads they may use (``ValueError`` below 1). A small task uses fewer, and the

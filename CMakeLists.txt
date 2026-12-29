@@ -99,7 +99,7 @@ if(BSI_BUILD_PYTHON)
 endif()
 
 if(BSI_BUILD_DOCS)
-  find_package(Doxygen REQUIRED)
+  find_package(Doxygen REQUIRED COMPONENTS dot)
   configure_file(docs/Doxyfile.in ${CMAKE_BINARY_DIR}/docs/Doxyfile @ONLY)
   add_custom_target(docs-api
     COMMAND ${DOXYGEN_EXECUTABLE} ${CMAKE_BINARY_DIR}/docs/Doxyfile
