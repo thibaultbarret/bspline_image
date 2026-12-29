@@ -34,6 +34,12 @@ HAVE_DOT               = YES
 DOT_IMAGE_FORMAT       = svg
 DOTFILE_DIRS           = "@PROJECT_SOURCE_DIR@/docs/figures"
 
+# Call graphs. Hovering a function shows its @brief, where formulas are dropped: write the
+# briefs in plain text, and the formulas below them.
+CALL_GRAPH             = YES
+CALLER_GRAPH           = YES
+INTERACTIVE_SVG        = YES
+
 QUIET                  = YES
 WARNINGS               = YES
 WARN_IF_UNDOCUMENTED   = YES

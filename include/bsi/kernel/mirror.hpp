@@ -21,10 +21,10 @@ namespace bsi {
 /// @addtogroup mirror
 /// @{
 
-/// @brief Mirror an integer index into \f$[0, n-1]\f$ (period \f$2n-2\f$, edges not duplicated).
+/// @brief Mirror an integer index into the image, without duplicating the edges.
 ///
-/// With \f$p = 2n-2\f$ and \f$r = i \bmod p \in [0, p)\f$, the result is \f$r\f$ if
-/// \f$r < n\f$ and \f$p - r\f$ otherwise.
+/// With \f$p = 2n-2\f$ the period of the extended signal and \f$r = i \bmod p \in [0, p)\f$,
+/// the result is \f$r\f$ if \f$r < n\f$ and \f$p - r\f$ otherwise.
 ///
 /// @param i Index of any sign and magnitude.
 /// @param n Number of samples.
@@ -45,11 +45,11 @@ struct Folded {
     T sign;  ///< \f$-1\f$ if the folding reverses orientation, \f$+1\f$ otherwise.
 };
 
-/// @brief Fold a real coordinate into \f$[0, n-1]\f$ with the mirror symmetry.
+/// @brief Fold a real coordinate into the image with the mirror symmetry.
 ///
-/// Computed in floating point (`fabs` then `fmod` by \f$2(n-1)\f$), so arbitrarily large
-/// coordinates never overflow an integer. The returned `sign` must multiply derivatives of
-/// the signal evaluated at the folded position. NaN stays NaN.
+/// The result lies in \f$[0, n-1]\f$. Computed in floating point (`fabs` then `fmod` by
+/// \f$2(n-1)\f$), so arbitrarily large coordinates never overflow an integer. The returned `sign`
+/// must multiply derivatives of the signal evaluated at the folded position. NaN stays NaN.
 ///
 /// @tparam T Floating-point scalar type.
 /// @param x Coordinate of any value.

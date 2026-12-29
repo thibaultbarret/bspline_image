@@ -19,13 +19,16 @@ namespace bsi {
 /// @addtogroup prefilter
 /// @{
 
-/// @brief Number of poles \f$\lfloor n/2 \rfloor\f$ of the degree-\f$n\f$ interpolation filter.
+/// @brief Number of poles of the interpolation filter.
+///
+/// \f$\lfloor n/2 \rfloor\f$ for degree \f$n\f$.
+///
 /// @tparam Degree Spline degree \f$n\f$ in [0, 7]. Degrees 0 and 1 have no poles
 ///         (the samples already are the coefficients).
 template <int Degree>
 inline constexpr int pole_count = Degree / 2;
 
-/// @brief The \f$i\f$-th pole \f$z_i\f$ of the degree-\f$n\f$ interpolation filter.
+/// @brief One pole of the interpolation filter.
 ///
 /// Poles are real, in \f$(-1, 0)\f$, ordered from the one closest to \f$-1\f$ to the
 /// one closest to 0. Values are those of Thevenaz, Blu, Unser (2000), to full double

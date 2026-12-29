@@ -19,7 +19,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Doxygen and Graphviz
-        run: sudo apt-get update && sudo apt-get install -y doxygen graphviz ninja-build
+        # Ubuntu's Doxygen (1.9.8) finds almost no call, and 1.18.0 draws every function as
+        # recursive: use the official 1.17.0.
+        env:
+          DOXYGEN_SHA256: 75419ef4f446fc1c24ef12514b574e66e898ee6f527c6ae2ad84f91a905823c2
+        run: |
+          sudo apt-get update && sudo apt-get install -y graphviz ninja-build
+          curl -fsSL -o "$RUNNER_TEMP/doxygen.tar.gz" https://github.com/doxygen/doxygen/releases/download/Release_1_17_0/doxygen-1.17.0.linux.bin.tar.gz
+          echo "$DOXYGEN_SHA256  $RUNNER_TEMP/doxygen.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/doxygen.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/doxygen-1.17.0/bin" >> "$GITHUB_PATH"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -35,6 +44,12 @@ jobs:
         run: cmake --build build --target docs
         env:
           BSI_DOCS_EXECUTION: force
+      - name: Check the call graphs
+        run: |
+          doxygen --version
+          count=$(find build/docs/site/api -name '*cgraph.svg' | wc -l)
+          echo "$count call graphs"
+          test "$count" -ge 30
       - name: Configure Pages
         if: github.event_name == 'push'
         uses: actions/configure-pages@v5

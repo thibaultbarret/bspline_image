@@ -85,7 +85,7 @@ BSI_HOST_DEVICE inline Folded<T> fold_fast(T x, std::ptrdiff_t n) noexcept {
 
 }  // namespace detail
 
-/// @brief Evaluate the interpolated value at \f$(x, y)\f$.
+/// @brief Evaluate the interpolated value at (x, y).
 ///
 /// Non-finite coordinates give NaN (checked before any conversion to an integer).
 ///
@@ -122,7 +122,7 @@ BSI_HOST_DEVICE inline T evaluate(CoeffView<const T> c, T x, T y) noexcept {
     return value;
 }
 
-/// @brief Evaluate the interpolated value and its gradient at \f$(x, y)\f$.
+/// @brief Evaluate the interpolated value and its gradient at (x, y).
 ///
 /// Shares the weight computation between value and gradient. With \f$r_l\f$ the row sums
 /// of the weights and \f$r'_l\f$ the row sums of the weight derivatives along x:
@@ -171,7 +171,7 @@ BSI_HOST_DEVICE inline ValueAndGradient<T> evaluate_with_gradient(CoeffView<cons
     return ValueAndGradient<T>{value, fx.sign * sum_dx, fy.sign * sum_dy};
 }
 
-/// @brief Evaluate the interpolated value, gradient and %Hessian at \f$(x, y)\f$.
+/// @brief Evaluate the interpolated value, gradient and %Hessian at (x, y).
 ///
 /// Extends `evaluate_with_gradient` with the second derivatives. With \f$r_l\f$, \f$r'_l\f$
 /// and \f$r''_l\f$ the row sums of the weights and of their first and second derivatives
