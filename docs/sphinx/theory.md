@@ -63,8 +63,8 @@ The window of contributing coefficients starts at $i_0 = \lfloor x \rfloor - \lf
 $n$ ({bsi}`bsi::first_index`); the even-degree rounding is because the centered even-degree
 spline has its knots at half-integers. The weights $w_k = \beta^n(x - i_0 - k)$ come
 from the fractional part of $x$ by the uniform-grid Cox-de Boor recurrence
-({bsi}`bsi::weights`). Evaluation then costs $n+1$ row sums along x and one weighted sum
-along y ({bsi}`bsi::evaluate`).
+({bsi}`bsi::weights`). Evaluation then combines the $n+1$ rows of the window with
+the weights along y, and sums the result with the weights along x ({bsi}`bsi::evaluate`).
 
 ## Gradient
 

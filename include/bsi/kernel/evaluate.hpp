@@ -8,7 +8,8 @@
 /// The interpolated function is
 /// \f$f(x, y) = \sum_{i,j} c_{i,j}\, \beta^n(x - i)\, \beta^n(y - j)\f$ where only the
 /// \f$(n+1)^2\f$ coefficients around \f$(x, y)\f$ contribute. Being separable, it is computed
-/// as \f$n+1\f$ row sums along x followed by one weighted sum along y. Coordinates outside the
+/// by combining the \f$n+1\f$ rows with the weights along y, then the \f$n+1\f$ results with the
+/// weights along x. Coordinates outside the
 /// image are folded back with the mirror symmetry (see `fold_mirror`).
 
 #include <cmath>
@@ -45,23 +46,46 @@ BSI_HOST_DEVICE inline T make_nan() noexcept {
     return static_cast<T>(std::nan(""));
 }
 
-/// @brief Row sum \f$\sum_k a_k\, c(i_0 + k, j)\f$ over the x window.
+/// @brief Combine the rows of the window: \f$a_{o,k} = \sum_l w_{o,l}\, c(i_0 + k, j_0 + l)\f$.
+///
+/// The columns are independent, so that the batch evaluation can compute four of them at a time.
 /// @tparam T      Floating-point scalar type.
 /// @tparam Degree Spline degree.
+/// @tparam Count  Number of weight sets: the weights along y, then their derivatives.
 /// @param c Coefficient view.
 /// @param i0 First column of the window.
-/// @param j Row index.
-/// @param a Weights (or weight derivatives), `Degree + 1` values.
-/// @return The weighted sum of the window's coefficients in row `j`.
-template <class T, int Degree>
-BSI_HOST_DEVICE inline T row_sum(CoeffView<const T> c, std::ptrdiff_t i0, std::ptrdiff_t j,
-                                 const T* a) noexcept {
-    const T* row = &c.at(i0, j);
-    T s = a[0] * row[0];
-    for (int k = 1; k <= Degree; ++k) {
-        s = mul_add(a[k], row[k], s);
+/// @param j0 First row of the window.
+/// @param w Weight sets, `Degree + 1` values each.
+/// @param[out] a The `Degree + 1` combined values of each set.
+template <class T, int Degree, int Count>
+BSI_HOST_DEVICE inline void combine_rows(CoeffView<const T> c, std::ptrdiff_t i0, std::ptrdiff_t j0,
+                                         const T (&w)[Count][Degree + 1],
+                                         T (&a)[Count][Degree + 1]) noexcept {
+    for (int o = 0; o < Count; ++o) {
+        for (int k = 0; k <= Degree; ++k) a[o][k] = T(0);
     }
-    return s;
+    for (int l = 0; l <= Degree; ++l) {
+        const T* row = &c.at(i0, j0 + l);
+        for (int o = 0; o < Count; ++o) {
+            for (int k = 0; k <= Degree; ++k) a[o][k] = mul_add(w[o][l], row[k], a[o][k]);
+        }
+    }
+}
+
+/// @brief \f$\sum_k w_k a_k\f$ over the window, summed in the order of the batch evaluation.
+///
+/// Terms `k` and `k + 4` are added first, then the four partial sums two by two: this is the order
+/// of `Vec4`, and changing it here only would break the equality of the two evaluations.
+/// @tparam T      Floating-point scalar type.
+/// @tparam Degree Spline degree.
+/// @param w Weights along x (or their derivatives), `Degree + 1` values.
+/// @param a Combined rows, `Degree + 1` values.
+/// @return The weighted sum.
+template <class T, int Degree>
+BSI_HOST_DEVICE inline T window_dot(const T* w, const T* a) noexcept {
+    T s[4] = {T(0), T(0), T(0), T(0)};
+    for (int k = 0; k <= Degree; ++k) s[k % 4] = mul_add(w[k], a[k], s[k % 4]);
+    return (s[0] + s[2]) + (s[1] + s[3]);
 }
 
 /// @brief Fold a coordinate into \f$[0, n-1]\f$, skipping the floating-point fold when it is
@@ -107,27 +131,21 @@ BSI_HOST_DEVICE inline T evaluate(CoeffView<const T> c, T x, T y) noexcept {
     const Folded<T> fy = detail::fold_fast(y, c.height);
 
     T wx[Degree + 1];
-    T wy[Degree + 1];
+    T wy[1][Degree + 1];
     const std::ptrdiff_t i0 = weights<T, Degree>(fx.x, wx);
-    const std::ptrdiff_t j0 = weights<T, Degree>(fy.x, wy);
+    const std::ptrdiff_t j0 = weights<T, Degree>(fy.x, wy[0]);
 
-    // value = sum_l wy[l] * r_l with r_l = sum_k wx[k] * c(i0 + k, j0 + l).
-    // Same initialisation and loop shape as evaluate_with_gradient, so that floating-point
-    // contraction (FMA) treats both identically and the values stay bit-identical.
-    T value = T(0);
-    for (int l = 0; l <= Degree; ++l) {
-        const T r = detail::row_sum<T, Degree>(c, i0, j0 + l, wx);
-        value = detail::mul_add(wy[l], r, value);
-    }
-    return value;
+    T a[1][Degree + 1];
+    detail::combine_rows<T, Degree, 1>(c, i0, j0, wy, a);
+    return detail::window_dot<T, Degree>(wx, a[0]);
 }
 
 /// @brief Evaluate the interpolated value and its gradient at (x, y).
 ///
-/// Shares the weight computation between value and gradient. With \f$r_l\f$ the row sums
-/// of the weights and \f$r'_l\f$ the row sums of the weight derivatives along x:
-/// \f$f = \sum_l w^y_l r_l\f$, \f$\partial_y f = s_y \sum_l dw^y_l r_l\f$ and
-/// \f$\partial_x f = s_x \sum_l w^y_l r'_l\f$, where \f$s_x, s_y = \pm 1\f$ are the fold
+/// Shares the weight computation between value and gradient. With \f$a_k\f$ the rows
+/// combined with the weights along y and \f$a'_k\f$ with their derivatives:
+/// \f$f = \sum_k w^x_k a_k\f$, \f$\partial_x f = s_x \sum_k dw^x_k a_k\f$ and
+/// \f$\partial_y f = s_y \sum_k w^x_k a'_k\f$, where \f$s_x, s_y = \pm 1\f$ are the fold
 /// orientations. The returned `value` is bit-identical to `evaluate`.
 ///
 /// Non-finite coordinates give NaN for the value and both derivatives.
@@ -153,31 +171,25 @@ BSI_HOST_DEVICE inline ValueAndGradient<T> evaluate_with_gradient(CoeffView<cons
 
     T wx[Degree + 1];
     T dwx[Degree + 1];
-    T wy[Degree + 1];
-    T dwy[Degree + 1];
+    T wy[2][Degree + 1];
     const std::ptrdiff_t i0 = weights_and_derivatives<T, Degree>(fx.x, wx, dwx);
-    const std::ptrdiff_t j0 = weights_and_derivatives<T, Degree>(fy.x, wy, dwy);
+    const std::ptrdiff_t j0 = weights_and_derivatives<T, Degree>(fy.x, wy[0], wy[1]);
 
-    T value = T(0);
-    T sum_dy = T(0);
-    T sum_dx = T(0);
-    for (int l = 0; l <= Degree; ++l) {
-        const T r = detail::row_sum<T, Degree>(c, i0, j0 + l, wx);
-        const T r_dx = detail::row_sum<T, Degree>(c, i0, j0 + l, dwx);
-        value = detail::mul_add(wy[l], r, value);
-        sum_dy = detail::mul_add(dwy[l], r, sum_dy);
-        sum_dx = detail::mul_add(wy[l], r_dx, sum_dx);
-    }
+    T a[2][Degree + 1];
+    detail::combine_rows<T, Degree, 2>(c, i0, j0, wy, a);
+    const T value = detail::window_dot<T, Degree>(wx, a[0]);
+    const T sum_dx = detail::window_dot<T, Degree>(dwx, a[0]);
+    const T sum_dy = detail::window_dot<T, Degree>(wx, a[1]);
     return ValueAndGradient<T>{value, fx.sign * sum_dx, fy.sign * sum_dy};
 }
 
 /// @brief Evaluate the interpolated value, gradient and %Hessian at (x, y).
 ///
-/// Extends `evaluate_with_gradient` with the second derivatives. With \f$r_l\f$, \f$r'_l\f$
-/// and \f$r''_l\f$ the row sums of the weights and of their first and second derivatives
-/// along x: \f$\partial_{yy} f = \sum_l ddw^y_l r_l\f$,
-/// \f$\partial_{xy} f = s_x s_y \sum_l dw^y_l r'_l\f$ and
-/// \f$\partial_{xx} f = \sum_l w^y_l r''_l\f$, where \f$s_x, s_y = \pm 1\f$ are the fold
+/// Extends `evaluate_with_gradient` with the second derivatives. With \f$a_k\f$, \f$a'_k\f$
+/// and \f$a''_k\f$ the rows combined with the weights along y and with their first and second
+/// derivatives: \f$\partial_{xx} f = \sum_k ddw^x_k a_k\f$,
+/// \f$\partial_{xy} f = s_x s_y \sum_k dw^x_k a'_k\f$ and
+/// \f$\partial_{yy} f = \sum_k w^x_k a''_k\f$, where \f$s_x, s_y = \pm 1\f$ are the fold
 /// orientations (second derivatives along one axis are even under the mirror fold). The
 /// returned `value`, `dx` and `dy` are bit-identical to `evaluate_with_gradient`.
 ///
@@ -210,29 +222,18 @@ BSI_HOST_DEVICE inline ValueGradientHessian<T> evaluate_with_hessian(CoeffView<c
     T wx[Degree + 1];
     T dwx[Degree + 1];
     T ddwx[Degree + 1];
-    T wy[Degree + 1];
-    T dwy[Degree + 1];
-    T ddwy[Degree + 1];
+    T wy[3][Degree + 1];
     const std::ptrdiff_t i0 = weights_and_second_derivatives<T, Degree>(fx.x, wx, dwx, ddwx);
-    const std::ptrdiff_t j0 = weights_and_second_derivatives<T, Degree>(fy.x, wy, dwy, ddwy);
+    const std::ptrdiff_t j0 = weights_and_second_derivatives<T, Degree>(fy.x, wy[0], wy[1], wy[2]);
 
-    T value = T(0);
-    T sum_dy = T(0);
-    T sum_dx = T(0);
-    T sum_dyy = T(0);
-    T sum_dxy = T(0);
-    T sum_dxx = T(0);
-    for (int l = 0; l <= Degree; ++l) {
-        const T r = detail::row_sum<T, Degree>(c, i0, j0 + l, wx);
-        const T r_dx = detail::row_sum<T, Degree>(c, i0, j0 + l, dwx);
-        const T r_dxx = detail::row_sum<T, Degree>(c, i0, j0 + l, ddwx);
-        value = detail::mul_add(wy[l], r, value);
-        sum_dy = detail::mul_add(dwy[l], r, sum_dy);
-        sum_dx = detail::mul_add(wy[l], r_dx, sum_dx);
-        sum_dyy = detail::mul_add(ddwy[l], r, sum_dyy);
-        sum_dxy = detail::mul_add(dwy[l], r_dx, sum_dxy);
-        sum_dxx = detail::mul_add(wy[l], r_dxx, sum_dxx);
-    }
+    T a[3][Degree + 1];
+    detail::combine_rows<T, Degree, 3>(c, i0, j0, wy, a);
+    const T value = detail::window_dot<T, Degree>(wx, a[0]);
+    const T sum_dx = detail::window_dot<T, Degree>(dwx, a[0]);
+    const T sum_dy = detail::window_dot<T, Degree>(wx, a[1]);
+    const T sum_dxx = detail::window_dot<T, Degree>(ddwx, a[0]);
+    const T sum_dxy = detail::window_dot<T, Degree>(dwx, a[1]);
+    const T sum_dyy = detail::window_dot<T, Degree>(wx, a[2]);
     return ValueGradientHessian<T>{
         value, fx.sign * sum_dx, fy.sign * sum_dy, sum_dxx, fx.sign * fy.sign * sum_dxy, sum_dyy};
 }
