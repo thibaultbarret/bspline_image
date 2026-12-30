@@ -47,6 +47,7 @@ digraph code_map {
   batch [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
     <TR><TD PORT="file" BGCOLOR="#cfcfcf" HREF="\ref evaluate_batch.hpp" TOOLTIP="Evaluation of many points (internal)."><B>detail/evaluate_batch.hpp</B></TD></TR>
     <TR><TD PORT="batch" ALIGN="LEFT" HREF="\ref evaluate_batch.hpp" TOOLTIP="Evaluates points 8 at a time where possible, the others one by one.">evaluate_batch</TD></TR>
+    <TR><TD PORT="vec4file" BGCOLOR="#cfcfcf" HREF="\ref vec4.hpp" TOOLTIP="Four values handled together, with SSE2 or AVX on x86 (internal)."><B>detail/vec4.hpp</B></TD></TR>
   </TABLE>>];
 
   prefilter [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">

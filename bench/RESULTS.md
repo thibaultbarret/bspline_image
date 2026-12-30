@@ -292,3 +292,107 @@ Construction from a `float` image, ms, Apple clang 21 without `-march=native`:
 - A thread is only added for each 16384 pixels or `65536 / (n + 1)^2` points at degree n: below,
   creating it costs more than it saves.
 - Not measured with MSVC, on ARM or on Linux.
+
+## v8 sums over the coefficients in SIMD (2026-12-30)
+
+The rows of the window are now combined first, with the weights along y, and the result is then
+summed with the weights along x: the columns are independent, so that the batch methods handle four
+of them at a time with explicit SSE2 or AVX instructions (`detail/vec4.hpp`; plain loops on the
+other targets). The point-by-point functions make the same operations in the same order, and the
+results stay bit-identical. Packets are now used in every case: the exceptions of v6 are gone.
+
+ns/point before -> after, batch methods, same machine and same points as in v6 (one thread, both
+versions alternated, minimum of 3 runs of 9 passes). With `-march=native`:
+
+| degree | type | method | Apple clang 21 | clang 23 | GCC 16 |
+|---|---|---|---|---|---|
+| 1 | float | values | 5.1 -> 4.6 | 4.4 -> 5.2 | 6.0 -> 5.2 |
+| 1 | float | values + gradients | 5.7 -> 6.2 | 5.4 -> 6.2 | 4.4 -> 5.6 |
+| 1 | float | + Hessians | 7.3 -> 8.8 | 7.5 -> 8.8 | 6.8 -> 8.7 |
+| 1 | double | values | 5.3 -> 5.9 | 4.9 -> 4.9 | 5.8 -> 5.3 |
+| 1 | double | values + gradients | 6.1 -> 6.4 | 5.7 -> 6.3 | 4.9 -> 6.2 |
+| 1 | double | + Hessians | 8.1 -> 9.2 | 8.0 -> 9.4 | 7.0 -> 9.5 |
+| 3 | float | values | 7.5 -> 7.3 | 11.4 -> 10.1 | 6.9 -> 5.8 |
+| 3 | float | values + gradients | 11.5 -> 9.7 | 13.6 -> 12.1 | 14.7 -> 9.9 |
+| 3 | float | + Hessians | 14.4 -> 11.4 | 17.1 -> 14.3 | 23.9 -> 16.6 |
+| 3 | double | values | 10.8 -> 9.7 | 11.6 -> 9.9 | 8.0 -> 7.0 |
+| 3 | double | values + gradients | 13.3 -> 11.6 | 11.6 -> 9.7 | 14.2 -> 11.3 |
+| 3 | double | + Hessians | 16.1 -> 13.2 | 16.3 -> 14.1 | 23.2 -> 16.9 |
+| 5 | float | values | 12.4 -> 9.4 | 17.2 -> 14.3 | 12.2 -> 9.6 |
+| 5 | float | values + gradients | 16.6 -> 12.1 | 21.3 -> 16.7 | 24.1 -> 16.3 |
+| 5 | float | + Hessians | 27.5 -> 17.0 | 30.2 -> 19.4 | 39.0 -> 25.1 |
+| 5 | double | values | 16.1 -> 13.1 | 24.1 -> 20.4 | 14.4 -> 11.4 |
+| 5 | double | values + gradients | 21.5 -> 17.1 | 24.1 -> 19.1 | 26.7 -> 18.2 |
+| 5 | double | + Hessians | 33.4 -> 23.2 | 32.9 -> 21.4 | 42.0 -> 26.6 |
+| 7 | float | values | 20.5 -> 12.6 | 25.0 -> 17.8 | 20.1 -> 11.8 |
+| 7 | float | values + gradients | 29.3 -> 15.7 | 36.6 -> 23.7 | 40.7 -> 19.9 |
+| 7 | float | + Hessians | 61.7 -> 26.7 | 66.8 -> 34.9 | 146.7 -> 30.5 |
+| 7 | double | values | 25.0 -> 16.8 | 32.6 -> 24.8 | 25.6 -> 16.1 |
+| 7 | double | values + gradients | 37.3 -> 22.3 | 46.9 -> 32.7 | 45.6 -> 23.3 |
+| 7 | double | + Hessians | 84.7 -> 38.6 | 69.6 -> 49.6 | 141.1 -> 38.0 |
+
+Without `-march=native`:
+
+| degree | type | method | Apple clang 21 | clang 23 | GCC 16 |
+|---|---|---|---|---|---|
+| 1 | float | values | 6.0 -> 6.2 | 6.1 -> 5.1 | 10.2 -> 5.9 |
+| 1 | float | values + gradients | 6.3 -> 6.8 | 5.8 -> 6.8 | 5.9 -> 7.5 |
+| 1 | float | + Hessians | 9.1 -> 10.2 | 8.6 -> 10.0 | 8.8 -> 11.1 |
+| 1 | double | values | 6.9 -> 7.3 | 7.0 -> 6.6 | 11.2 -> 5.5 |
+| 1 | double | values + gradients | 7.2 -> 8.8 | 7.1 -> 8.7 | 6.9 -> 8.4 |
+| 1 | double | + Hessians | 10.4 -> 12.4 | 9.6 -> 11.7 | 9.8 -> 11.7 |
+| 3 | float | values | 9.4 -> 7.9 | 12.7 -> 11.2 | 9.5 -> 8.1 |
+| 3 | float | values + gradients | 16.2 -> 11.5 | 12.8 -> 10.8 | 16.0 -> 12.0 |
+| 3 | float | + Hessians | 23.2 -> 15.1 | 19.6 -> 16.2 | 26.1 -> 19.8 |
+| 3 | double | values | 12.6 -> 13.8 | 20.3 -> 19.5 | 13.5 -> 12.4 |
+| 3 | double | values + gradients | 20.5 -> 17.2 | 20.1 -> 16.5 | 20.9 -> 17.5 |
+| 3 | double | + Hessians | 28.8 -> 23.2 | 24.4 -> 22.9 | 32.1 -> 35.4 |
+| 5 | float | values | 17.6 -> 12.7 | 26.1 -> 21.8 | 17.6 -> 15.6 |
+| 5 | float | values + gradients | 30.8 -> 18.2 | 29.1 -> 22.8 | 35.7 -> 24.7 |
+| 5 | float | + Hessians | 38.2 -> 26.6 | 38.2 -> 26.1 | 59.9 -> 41.6 |
+| 5 | double | values | 25.8 -> 21.9 | 37.7 -> 34.8 | 27.2 -> 27.3 |
+| 5 | double | values + gradients | 38.7 -> 34.5 | 39.7 -> 42.2 | 57.8 -> 48.4 |
+| 5 | double | + Hessians | 59.5 -> 48.7 | 53.2 -> 49.4 | 57.5 -> 70.0 |
+| 7 | float | values | 30.2 -> 18.2 | 39.9 -> 28.0 | 32.8 -> 21.8 |
+| 7 | float | values + gradients | 43.1 -> 25.5 | 53.5 -> 36.6 | 47.7 -> 38.9 |
+| 7 | float | + Hessians | 89.2 -> 48.9 | 90.7 -> 56.8 | 147.0 -> 59.6 |
+| 7 | double | values | 47.3 -> 38.2 | 59.7 -> 51.4 | 50.2 -> 44.6 |
+| 7 | double | values + gradients | 65.2 -> 53.4 | 65.4 -> 67.6 | 97.2 -> 75.1 |
+| 7 | double | + Hessians | 98.5 -> 83.9 | 103.9 -> 94.9 | 120.9 -> 101.1 |
+
+- With `-march=native`, from degree 3, every batch method is faster with the three compilers, and
+  the gain grows with the degree.
+- Without AVX the gain in `double` is smaller, and some cases are slower: with GCC 16, Hessians in
+  `double` at degrees 3 to 5 (up to 22 %) and gradients in `double` at degree 4 (12 %); with
+  clang 23, up to 12 % for gradients or Hessians in `double` at degrees 4 to 7; with Apple clang,
+  values in `double` at degree 3 (10 %).
+- At degree 1 gradients and Hessians cost about 1 ns more, up to 2.5 ns.
+- Point by point, values gain up to 31 % from degree 4 in most cases, but Hessians are slower with
+  `-march=native`: usually by 5 to 30 %, up to 58 % (`float`, degree 7, Apple clang 21) and 74 %
+  at degree 1 with GCC 16. Loops over many points should use the batch methods.
+- The last bits of the results change. Against an extended-precision evaluation of the same
+  coefficients, over 200,000 positions at degrees 3, 5 and 7, the errors stay at the same level.
+- Not measured with MSVC or on ARM.
+
+With several threads, `double`, `-march=native`, Apple clang 21, 4,000,000 points on a 2048x2048
+image (ns/point before -> after, both versions alternated, minimum of 3 runs of 7 passes):
+
+| degree | method | 1 thread | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|---|
+| 3 | values | 11.3 -> 10.1 | 5.7 -> 5.1 | 3.0 -> 2.7 | 1.8 -> 1.7 | 1.6 -> 1.6 |
+| 3 | values + gradients | 14.8 -> 12.8 | 7.3 -> 6.3 | 3.7 -> 3.5 | 2.8 -> 2.8 | 3.1 -> 3.1 |
+| 3 | + Hessians | 17.0 -> 14.3 | 8.7 -> 7.5 | 5.1 -> 4.8 | 5.0 -> 5.0 | 5.4 -> 5.3 |
+| 5 | values | 16.6 -> 13.9 | 8.4 -> 7.1 | 4.7 -> 4.0 | 2.8 -> 2.3 | 2.4 -> 1.9 |
+| 5 | values + gradients | 22.1 -> 17.9 | 11.1 -> 9.3 | 6.2 -> 5.1 | 3.7 -> 3.2 | 3.3 -> 3.1 |
+| 5 | + Hessians | 34.4 -> 24.4 | 18.1 -> 12.5 | 9.8 -> 6.8 | 5.9 -> 5.1 | 5.5 -> 5.4 |
+| 7 | values | 26.0 -> 18.8 | 13.1 -> 9.6 | 7.5 -> 5.3 | 4.3 -> 3.0 | 3.9 -> 2.7 |
+| 7 | values + gradients | 38.8 -> 24.7 | 20.4 -> 12.8 | 11.1 -> 6.9 | 6.4 -> 4.1 | 6.1 -> 3.9 |
+| 7 | + Hessians | 86.7 -> 41.0 | 44.6 -> 21.5 | 23.8 -> 11.3 | 13.4 -> 6.7 | 11.0 -> 6.3 |
+
+- The gain adds to that of the threads until about 5 ns/point with Hessians, whatever the degree:
+  eight arrays are then read or written, and the memory bandwidth is the likely limit (not measured
+  directly). At degree 3 almost nothing is left of the gain with 8 threads.
+- With GCC 16 and 8 threads, the gain is 1.25 to 1.42 times at degree 5, 1.5 to 2.8 times at degree
+  7, and 3 to 7 % at degree 3.
+- On 65,536 points with 8 threads the gain is mostly 1.1 to 1.6 times, with more noise; one case is
+  11 % slower (gradients at degree 3 with GCC 16).

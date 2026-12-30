@@ -16,8 +16,9 @@ namespace bsi::detail {
 /// Making the fusion explicit (instead of leaving it to the compiler's floating-point
 /// contraction) keeps the value accumulation of `evaluate` and `evaluate_with_gradient`
 /// bit-identical: contraction and SLP vectorisation may otherwise treat the two kernels
-/// differently (`-march=haswell -ffp-contract=fast`). Without fast FMA it is a plain
-/// multiply-add, which no contraction can alter.
+/// differently (`-march=haswell -ffp-contract=fast`). `__FMA__` is tested too, because clang 18 on
+/// Linux does not define `FP_FAST_FMA`: it would fuse this expression, but not the instructions of
+/// `Vec4`. Without fast FMA it is a plain multiply-add, which no contraction can alter.
 /// @tparam T Floating-point scalar type.
 /// @param a First factor.
 /// @param b Second factor.
@@ -25,12 +26,12 @@ namespace bsi::detail {
 /// @return `a * b + c`.
 template <class T>
 BSI_HOST_DEVICE inline T mul_add(T a, T b, T c) noexcept {
-#if defined(FP_FAST_FMA)
+#if defined(FP_FAST_FMA) || defined(__FMA__)
     if constexpr (std::is_same_v<T, double>) {
         return std::fma(a, b, c);
     }
 #endif
-#if defined(FP_FAST_FMAF)
+#if defined(FP_FAST_FMAF) || defined(__FMA__)
     if constexpr (std::is_same_v<T, float>) {
         return std::fmaf(a, b, c);
     }

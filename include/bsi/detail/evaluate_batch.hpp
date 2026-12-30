@@ -6,14 +6,15 @@
 ///
 /// The weights of `point_packet` points are computed together: every step of the recursion is the
 /// same operation on independent points, which compilers turn into SIMD instructions. The sums
-/// over the coefficients stay point by point, since each point reads its own window. The
-/// operations and their order are those of `evaluate`, `evaluate_with_gradient` and
-/// `evaluate_with_hessian`, so that the results are bit-identical.
+/// over the coefficients are made point by point, since each point reads its own window, but over
+/// four columns of the window at a time (`Vec4`). The operations and their order are those of
+/// `evaluate`, `evaluate_with_gradient` and `evaluate_with_hessian`, so that the results are
+/// bit-identical.
 
 #include <cstddef>
 #include <cstdint>
-#include <type_traits>
 
+#include "bsi/detail/vec4.hpp"
 #include "bsi/kernel/basis.hpp"
 #include "bsi/kernel/evaluate.hpp"
 #include "bsi/kernel/fma.hpp"
@@ -33,23 +34,6 @@ inline constexpr int point_packet = 8;
 
 /// Largest image side handled by packets: coordinates then fit in a 32-bit integer.
 inline constexpr std::ptrdiff_t max_packet_side = std::ptrdiff_t{1} << 30;
-
-#if defined(__AVX__)
-inline constexpr bool has_avx = true;
-#else
-inline constexpr bool has_avx = false;
-#endif
-
-/// @brief True where packets are used; elsewhere `evaluate_batch` evaluates point by point.
-///
-/// The exceptions were at least 10 % slower with packets on one of the compilers measured (see
-/// bench/RESULTS.md): values at degree 1, whose weights cost almost nothing, %Hessians at degree
-/// 7, and gradients in `double` from degree 5 when only two values fit in a SIMD register.
-/// @tparam Order Highest derivative: 0, 1 or 2.
-template <class T, int Degree, int Order>
-inline constexpr bool use_packets =
-    !(Order == 0 && Degree == 1) && !(Order == 2 && Degree == 7) &&
-    (has_avx || !(Order == 1 && Degree >= 5 && std::is_same_v<T, double>));
 
 /// One value per point of a packet.
 template <class T>
@@ -114,11 +98,6 @@ struct PacketWeights {
         }
     }
 
-    /// Copy the weights (or derivatives) `o` of point `q` to `w`.
-    BSI_FORCE_INLINE void copy(int o, int q, T* w) const noexcept {
-        for (int k = 0; k <= Degree; ++k) w[k] = d[o][k][q];
-    }
-
 private:
     /// `derivatives_from_values` for a packet.
     BSI_FORCE_INLINE void derivatives(const Lanes<T>* v) noexcept {
@@ -164,40 +143,55 @@ inline auto evaluate_point(CoeffView<const T> c, T x, T y) noexcept {
     }
 }
 
-/// Sums over the window of point `q`, in the order of the point-by-point functions.
+/// The `Degree + 1` values of a window along one axis, in one or two `Vec4`.
+template <class T, int Degree>
+struct WindowRow {
+    static constexpr int parts = Degree / 4 + 1;               ///< Number of `Vec4`.
+    static constexpr int last = Degree + 1 - 4 * (parts - 1);  ///< Values in the last one.
+    Vec4<T> v[parts];                                          ///< The values, then zeros.
+
+    /// Read `p[0], p[Step], ...`.
+    template <int Step = 1>
+    static BSI_FORCE_INLINE WindowRow load(const T* p) noexcept {
+        WindowRow r;
+        if constexpr (parts == 2) r.v[0] = Vec4<T>::template load<4, Step>(p);
+        r.v[parts - 1] = Vec4<T>::template load<last, Step>(p + 4 * (parts - 1) * Step);
+        return r;
+    }
+};
+
+/// Sums over the window of point `q`: `combine_rows` and `window_dot`, four columns at a time.
 template <class T, int Degree, int Order>
 BSI_FORCE_INLINE auto packet_sums(CoeffView<const T> c, const PacketWeights<T, Degree, Order>& px,
                                   const PacketWeights<T, Degree, Order>& py, int q) noexcept {
-    T wx[Order + 1][Degree + 1];
-    T wy[Order + 1][Degree + 1];
+    using Row = WindowRow<T, Degree>;
+    Vec4<T> a[Order + 1][Row::parts];
     for (int o = 0; o <= Order; ++o) {
-        px.copy(o, q, wx[o]);
-        py.copy(o, q, wy[o]);
+        for (int i = 0; i < Row::parts; ++i) a[o][i] = Vec4<T>::zero();
     }
-    const std::ptrdiff_t i0 = px.first[q];
-    const std::ptrdiff_t j0 = py.first[q];
-    T value = T(0), dx = T(0), dy = T(0), dxx = T(0), dxy = T(0), dyy = T(0);
     for (int l = 0; l <= Degree; ++l) {
-        const T r = row_sum<T, Degree>(c, i0, j0 + l, wx[0]);
-        value = mul_add(wy[0][l], r, value);
-        if constexpr (Order >= 1) {
-            const T r_dx = row_sum<T, Degree>(c, i0, j0 + l, wx[1]);
-            dy = mul_add(wy[1][l], r, dy);
-            dx = mul_add(wy[0][l], r_dx, dx);
-            if constexpr (Order >= 2) {
-                const T r_dxx = row_sum<T, Degree>(c, i0, j0 + l, wx[2]);
-                dyy = mul_add(wy[2][l], r, dyy);
-                dxy = mul_add(wy[1][l], r_dx, dxy);
-                dxx = mul_add(wy[0][l], r_dxx, dxx);
+        const Row row = Row::load(&c.at(px.first[q], py.first[q] + l));
+        for (int o = 0; o <= Order; ++o) {
+            const Vec4<T> w = Vec4<T>::all(py.d[o][l][q]);
+            for (int i = 0; i < Row::parts; ++i) {
+                a[o][i] = Vec4<T>::mul_add(w, row.v[i], a[o][i]);
             }
         }
     }
+    Row wx[Order + 1];
+    for (int o = 0; o <= Order; ++o) wx[o] = Row::template load<point_packet>(&px.d[o][0][q]);
+    const auto dot = [&](int ox, int oy) noexcept {
+        Vec4<T> s = Vec4<T>::zero();
+        for (int i = 0; i < Row::parts; ++i) s = Vec4<T>::mul_add(wx[ox].v[i], a[oy][i], s);
+        return s.sum();
+    };
     if constexpr (Order == 0) {
-        return value;
+        return dot(0, 0);
     } else if constexpr (Order == 1) {
-        return ValueAndGradient<T>{value, dx, dy};
+        return ValueAndGradient<T>{dot(0, 0), dot(1, 0), dot(0, 1)};
     } else {
-        return ValueGradientHessian<T>{value, dx, dy, dxx, dxy, dyy};
+        return ValueGradientHessian<T>{dot(0, 0), dot(1, 0), dot(0, 1),
+                                       dot(2, 0), dot(1, 1), dot(0, 2)};
     }
 }
 
@@ -222,20 +216,17 @@ inline bool packet_inside(CoeffView<const T> c, const T* x, const T* y) noexcept
 template <class T, int Degree, int Order, class Store>
 void evaluate_batch(CoeffView<const T> c, const T* xs, const T* ys, std::size_t n, Store store) {
     std::size_t k = 0;
-    if constexpr (use_packets<T, Degree, Order>) {
-        const bool small = c.width <= max_packet_side && c.height <= max_packet_side;
-        for (; small && n - k >= point_packet; k += point_packet) {
-            if (packet_inside(c, xs + k, ys + k)) {
-                const PacketWeights<T, Degree, Order> px(xs + k);
-                const PacketWeights<T, Degree, Order> py(ys + k);
-                for (int q = 0; q < point_packet; ++q) {
-                    store(k + static_cast<std::size_t>(q),
-                          packet_sums<T, Degree, Order>(c, px, py, q));
-                }
-            } else {
-                for (std::size_t p = k; p < k + point_packet; ++p) {
-                    store(p, evaluate_point<T, Degree, Order>(c, xs[p], ys[p]));
-                }
+    const bool small = c.width <= max_packet_side && c.height <= max_packet_side;
+    for (; small && n - k >= point_packet; k += point_packet) {
+        if (packet_inside(c, xs + k, ys + k)) {
+            const PacketWeights<T, Degree, Order> px(xs + k);
+            const PacketWeights<T, Degree, Order> py(ys + k);
+            for (int q = 0; q < point_packet; ++q) {
+                store(k + static_cast<std::size_t>(q), packet_sums<T, Degree, Order>(c, px, py, q));
+            }
+        } else {
+            for (std::size_t p = k; p < k + point_packet; ++p) {
+                store(p, evaluate_point<T, Degree, Order>(c, xs[p], ys[p]));
             }
         }
     }
