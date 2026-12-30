@@ -31,11 +31,10 @@ inline constexpr bool valid_basis_params =
 
 }  // namespace detail
 
-/// @brief Centered cardinal B-spline \f$\beta^n(x)\f$, written as explicit piecewise
-///        polynomials in \f$a = |x|\f$.
+/// @brief Centered cardinal B-spline, written as explicit piecewise polynomials.
 ///
-/// Pieces for \f$a \ge 0\f$ (zero beyond the last one; the outermost piece is always
-/// \f$\frac{1}{n!}\left(\frac{n+1}{2}-a\right)^n\f$):
+/// Pieces of \f$\beta^n(x)\f$, with \f$a = |x|\f$ (zero beyond the last one; the outermost
+/// piece is always \f$\frac{1}{n!}\left(\frac{n+1}{2}-a\right)^n\f$):
 ///
 /// - \f$n=0\f$: \f$1\f$ if \f$-\frac12 \le x < \frac12\f$, else 0 (half-open convention,
 ///   not based on \f$|x|\f$).
@@ -181,7 +180,7 @@ BSI_HOST_DEVICE inline T bspline(T x) noexcept {
     }
 }
 
-/// @brief Index of the first coefficient contributing at position \f$x\f$.
+/// @brief Index of the first coefficient contributing at position x.
 ///
 /// The \f$n+1\f$ contributing coefficients are \f$i_0, \dots, i_0+n\f$ with
 /// \f$i_0 = \lfloor x \rfloor - \lfloor n/2 \rfloor\f$ for odd \f$n\f$ and
@@ -287,7 +286,9 @@ BSI_HOST_DEVICE inline T fractional_position(T x) noexcept {
 
 }  // namespace detail
 
-/// @brief Interpolation weights \f$w_k = \beta^n(x - (i_0 + k))\f$, \f$k = 0..n\f$.
+/// @brief Interpolation weights of the contributing coefficients.
+///
+/// \f$w_k = \beta^n(x - (i_0 + k))\f$, \f$k = 0..n\f$.
 ///
 /// Computed together from the fractional part of \f$x\f$ with the uniform-grid Cox-de Boor
 /// recurrence (no per-weight call to `bspline`). The weights are non-negative and sum to 1.

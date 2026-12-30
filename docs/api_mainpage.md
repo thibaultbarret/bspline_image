@@ -33,8 +33,14 @@ Include `bsi/bsi.hpp` to get everything.
 - **Errors.** Constructors and batch methods throw `std::invalid_argument` on invalid arguments.
   Point evaluation and the @ref kernel never throw.
 - **Threads.** Evaluation methods are `const` and share no hidden state: any number of threads may
-  read the same object. The library starts
-  threads only if you pass `n_threads` greater than 1.
+  read the same object. The library starts threads only if you pass
+  `n_threads` greater than 1.
+
+## Call graphs
+
+The description of a function ends with the graphs of the functions it calls and of its callers.
+Hover a name to read what it does, click it to go there. The internal functions (`bsi::detail`)
+are left out, and so are the calls that go through them, such as those of the batch methods.
 
 ## Image axes {#image_axes}
 
