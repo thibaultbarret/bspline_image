@@ -36,10 +36,20 @@ Include `bsi/bsi.hpp` to get everything.
   read the same object. The library starts threads only if you pass
   `n_threads` greater than 1.
 
+## Code map
+
+@dotfile code_map.dot "Headers, their main functions, and the calls between them"
+
+Each box is a header, in blue the classes, in green the @ref kernel and in grey the internal code.
+Hover a name to read what it does, click it to go there. An arrow is a call, made directly or
+through helpers of the same header; a shaded bar groups methods that make the same calls. Calls
+inside a header are not drawn. `types.hpp` (the views and results), `config.hpp` and
+`kernel/fma.hpp` (multiply-add) are used almost everywhere and left out.
+
 ## Call graphs
 
 The description of a function ends with the graphs of the functions it calls and of its callers.
-Hover a name to read what it does, click it to go there. The internal functions (`bsi::detail`)
+Names work as in the map above. The internal functions (`bsi::detail`)
 are left out, and so are the calls that go through them, such as those of the batch methods.
 
 ## Image axes {#image_axes}

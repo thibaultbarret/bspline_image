@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Map of the code, on the main page of the Doxygen reference: one table per header, one row per
+// function. Written by hand, because Doxygen does not follow the calls made in lambdas and
+// templates. Update it when a call between two headers changes.
+digraph code_map {
+  rankdir=LR;
+  bgcolor="white";
+  nodesep=0.3;
+  ranksep=0.5;
+  size="11";
+  node [shape=plaintext, fontname="Helvetica", fontsize=11];
+  edge [color="#1779c4", arrowsize=0.7, tooltip="calls"];
+
+  any [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
+    <TR><TD PORT="file" BGCOLOR="#a9cdf0" HREF="\ref any_bspline_image.hpp" TOOLTIP="Interpolator whose degree is chosen at run time."><B>any_bspline_image.hpp</B></TD></TR>
+    <TR><TD PORT="make" ALIGN="LEFT" HREF="\ref bsi::AnyBSplineImage" TOOLTIP="Builds the BSplineImage of the requested degree.">AnyBSplineImage (constructor)</TD></TR>
+    <TR><TD PORT="forward" ALIGN="LEFT" HREF="\ref bsi::AnyBSplineImage" TOOLTIP="Same methods as BSplineImage: each call is forwarded to it.">value, gradient, values...</TD></TR>
+    <TR><TD PORT="visit" ALIGN="LEFT" HREF="\ref bsi::AnyBSplineImage::visit" TOOLTIP="Gives the BSplineImage to a callable, to choose the degree once for a whole loop.">visit</TD></TR>
+  </TABLE>>];
+
+  image [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
+    <TR><TD PORT="file" COLSPAN="2" BGCOLOR="#a9cdf0" HREF="\ref bspline_image.hpp" TOOLTIP="Interpolator whose degree is known at compile time."><B>bspline_image.hpp</B></TD></TR>
+    <TR><TD PORT="build" COLSPAN="2" ALIGN="LEFT" HREF="\ref bsi::BSplineImage" TOOLTIP="Copies the image, prefilters it and fills the mirror padding.">BSplineImage (constructor)</TD></TR>
+    <TR><TD PORT="value" COLSPAN="2" ALIGN="LEFT" HREF="\ref bsi::BSplineImage::value" TOOLTIP="Interpolated value at (x, y).">value</TD></TR>
+    <TR><TD ALIGN="LEFT" HREF="\ref bsi::BSplineImage::gradient" TOOLTIP="Interpolated gradient at (x, y).">gradient</TD><TD PORT="gradient" ROWSPAN="2" BGCOLOR="#eef2f7"> </TD></TR>
+    <TR><TD ALIGN="LEFT" HREF="\ref bsi::BSplineImage::value_and_gradient" TOOLTIP="Interpolated value and gradient at (x, y).">value_and_gradient</TD></TR>
+    <TR><TD ALIGN="LEFT" HREF="\ref bsi::BSplineImage::hessian" TOOLTIP="Interpolated second derivatives at (x, y).">hessian</TD><TD PORT="hessian" ROWSPAN="2" BGCOLOR="#dbe7f3"> </TD></TR>
+    <TR><TD ALIGN="LEFT" HREF="\ref bsi::BSplineImage::value_gradient_hessian" TOOLTIP="Interpolated value, gradient and Hessian at (x, y).">value_gradient_hessian</TD></TR>
+    <TR><TD ALIGN="LEFT" HREF="\ref bsi::BSplineImage::values" TOOLTIP="Evaluate the value at many points.">values</TD><TD PORT="batch" ROWSPAN="5" BGCOLOR="#eef2f7"> </TD></TR>
+    <TR><TD ALIGN="LEFT" HREF="\ref bsi::BSplineImage::gradients" TOOLTIP="Evaluate the gradient at many points.">gradients</TD></TR>
+    <TR><TD ALIGN="LEFT" HREF="\ref bsi::BSplineImage::values_and_gradients" TOOLTIP="Evaluate value and gradient at many points.">values_and_gradients</TD></TR>
+    <TR><TD ALIGN="LEFT" HREF="\ref bsi::BSplineImage::hessians" TOOLTIP="Evaluate the second derivatives at many points.">hessians</TD></TR>
+    <TR><TD ALIGN="LEFT" HREF="\ref bsi::BSplineImage::values_gradients_hessians" TOOLTIP="Evaluate value, gradient and Hessian at many points.">values_gradients_hessians</TD></TR>
+  </TABLE>>];
+
+  packets [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
+    <TR><TD PORT="file" BGCOLOR="#cfcfcf" HREF="\ref prefilter_packets.hpp" TOOLTIP="Prefilter of the rows and columns of an image in packets (internal)."><B>detail/prefilter_packets.hpp</B></TD></TR>
+    <TR><TD PORT="rows" ALIGN="LEFT" HREF="\ref prefilter_packets.hpp" TOOLTIP="In-place prefilter of every row of an image, 8 rows at a time.">prefilter_rows</TD></TR>
+    <TR><TD PORT="columns" ALIGN="LEFT" HREF="\ref prefilter_packets.hpp" TOOLTIP="Same result as prefilter_columns, for several threads working on different columns.">prefilter_column_packets</TD></TR>
+  </TABLE>>];
+
+  parallel [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
+    <TR><TD PORT="file" BGCOLOR="#cfcfcf" HREF="\ref parallel.hpp" TOOLTIP="Sharing of independent work between threads (internal)."><B>detail/parallel.hpp</B></TD></TR>
+    <TR><TD PORT="slices" ALIGN="LEFT" HREF="\ref parallel.hpp" TOOLTIP="Shares the pixels or the points between at most n_threads threads.">parallel_slices</TD></TR>
+  </TABLE>>];
+
+  batch [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
+    <TR><TD PORT="file" BGCOLOR="#cfcfcf" HREF="\ref evaluate_batch.hpp" TOOLTIP="Evaluation of many points (internal)."><B>detail/evaluate_batch.hpp</B></TD></TR>
+    <TR><TD PORT="batch" ALIGN="LEFT" HREF="\ref evaluate_batch.hpp" TOOLTIP="Evaluates points 8 at a time where possible, the others one by one.">evaluate_batch</TD></TR>
+  </TABLE>>];
+
+  prefilter [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
+    <TR><TD PORT="file" BGCOLOR="#a6dfb4" HREF="\ref prefilter.hpp" TOOLTIP="From samples to B-spline coefficients."><B>kernel/prefilter.hpp</B></TD></TR>
+    <TR><TD PORT="line" ALIGN="LEFT" HREF="\ref bsi::prefilter_line" TOOLTIP="In-place prefilter of one line: turns samples into B-spline coefficients.">prefilter_line</TD></TR>
+    <TR><TD PORT="columns" ALIGN="LEFT" HREF="\ref bsi::prefilter_columns" TOOLTIP="In-place prefilter of every column of a row-major block.">prefilter_columns</TD></TR>
+  </TABLE>>];
+
+  evaluate [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
+    <TR><TD PORT="file" BGCOLOR="#a6dfb4" HREF="\ref evaluate.hpp" TOOLTIP="Evaluation at one point, from the coefficients."><B>kernel/evaluate.hpp</B></TD></TR>
+    <TR><TD PORT="value" ALIGN="LEFT" HREF="\ref bsi::evaluate" TOOLTIP="Evaluate the interpolated value at (x, y).">evaluate</TD></TR>
+    <TR><TD PORT="gradient" ALIGN="LEFT" HREF="\ref bsi::evaluate_with_gradient" TOOLTIP="Evaluate the interpolated value and its gradient at (x, y).">evaluate_with_gradient</TD></TR>
+    <TR><TD PORT="hessian" ALIGN="LEFT" HREF="\ref bsi::evaluate_with_hessian" TOOLTIP="Evaluate the interpolated value, gradient and Hessian at (x, y).">evaluate_with_hessian</TD></TR>
+  </TABLE>>];
+
+  poles [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
+    <TR><TD PORT="file" BGCOLOR="#a6dfb4" HREF="\ref poles.hpp" TOOLTIP="Poles of the interpolation filter."><B>kernel/poles.hpp</B></TD></TR>
+    <TR><TD PORT="pole" ALIGN="LEFT" HREF="\ref bsi::pole" TOOLTIP="One pole of the interpolation filter.">pole</TD></TR>
+  </TABLE>>];
+
+  mirror [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
+    <TR><TD PORT="file" BGCOLOR="#a6dfb4" HREF="\ref mirror.hpp" TOOLTIP="Extension of the image by symmetry."><B>kernel/mirror.hpp</B></TD></TR>
+    <TR><TD PORT="fill" ALIGN="LEFT" HREF="\ref bsi::fill_mirror_padding" TOOLTIP="Fill the padding cells of a coefficient array by mirror extension.">fill_mirror_padding</TD></TR>
+    <TR><TD PORT="index" ALIGN="LEFT" HREF="\ref bsi::mirror_index" TOOLTIP="Mirror an integer index into the image, without duplicating the edges.">mirror_index</TD></TR>
+    <TR><TD PORT="fold" ALIGN="LEFT" HREF="\ref bsi::fold_mirror" TOOLTIP="Fold a real coordinate into the image with the mirror symmetry.">fold_mirror</TD></TR>
+  </TABLE>>];
+
+  basis [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#8a94a6">
+    <TR><TD PORT="file" BGCOLOR="#a6dfb4" HREF="\ref basis.hpp" TOOLTIP="B-spline basis function and interpolation weights."><B>kernel/basis.hpp</B></TD></TR>
+    <TR><TD PORT="weights" ALIGN="LEFT" HREF="\ref bsi::weights" TOOLTIP="Interpolation weights of the contributing coefficients.">weights</TD></TR>
+    <TR><TD PORT="first" ALIGN="LEFT" HREF="\ref bsi::weights_and_derivatives" TOOLTIP="Weights and their derivatives.">weights_and_derivatives</TD></TR>
+    <TR><TD PORT="second" ALIGN="LEFT" HREF="\ref bsi::weights_and_second_derivatives" TOOLTIP="Weights and their first and second derivatives.">weights_and_second_derivatives</TD></TR>
+    <TR><TD PORT="index" ALIGN="LEFT" HREF="\ref bsi::first_index" TOOLTIP="Index of the first coefficient contributing at position x.">first_index</TD></TR>
+    <TR><TD PORT="bspline" ALIGN="LEFT" HREF="\ref bsi::bspline" TOOLTIP="Centered cardinal B-spline, written as explicit piecewise polynomials.">bspline</TD></TR>
+  </TABLE>>];
+
+  any:make:e -> image:build:w;
+  any:forward:e -> image:file:w;
+
+  image:build:e -> packets:rows:w;
+  image:build:e -> packets:columns:w;
+  image:build:e -> parallel:slices:w;
+  image:build:e -> prefilter:columns:w;
+  image:build:e -> mirror:fill:w;
+  image:value:e -> evaluate:value:w;
+  image:gradient:e -> evaluate:gradient:w;
+  image:hessian:e -> evaluate:hessian:w;
+  image:batch:e -> parallel:slices:w;
+  image:batch:e -> batch:batch:w;
+
+  packets:rows:e -> prefilter:line:w;
+  packets:rows:e -> prefilter:columns:w;
+  packets:columns:e -> prefilter:columns:w;
+  prefilter:columns:e -> poles:pole:w;
+
+  batch:batch:e -> evaluate:value:w;
+  batch:batch:e -> evaluate:gradient:w;
+  batch:batch:e -> evaluate:hessian:w;
+
+  evaluate:value:e -> mirror:fold:w;
+  evaluate:gradient:e -> mirror:fold:w;
+  evaluate:hessian:e -> mirror:fold:w;
+  evaluate:value:e -> basis:weights:w;
+  evaluate:gradient:e -> basis:first:w;
+  evaluate:hessian:e -> basis:second:w;
+}
