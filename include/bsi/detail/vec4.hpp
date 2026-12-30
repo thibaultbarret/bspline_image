@@ -66,7 +66,7 @@ struct Vec4<float> {
         }
     }
     static Vec4 mul_add(Vec4 a, Vec4 b, Vec4 c) noexcept {
-#if defined(FP_FAST_FMAF)
+#if defined(__FMA__)
         return {_mm_fmadd_ps(a.v, b.v, c.v)};
 #else
         return {_mm_add_ps(_mm_mul_ps(a.v, b.v), c.v)};
@@ -98,7 +98,7 @@ struct Vec4<double> {
         }
     }
     static Vec4 mul_add(Vec4 a, Vec4 b, Vec4 c) noexcept {
-#if defined(FP_FAST_FMA)
+#if defined(__FMA__)
         return {_mm256_fmadd_pd(a.v, b.v, c.v)};
 #else
         return {_mm256_add_pd(_mm256_mul_pd(a.v, b.v), c.v)};
