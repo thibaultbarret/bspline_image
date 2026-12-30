@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/* Additions to the doxygen-awesome theme. */
+
+/* Titles of member groups: Doxygen's own style draws white bars in dark mode. */
+div.groupHeader {
+    box-shadow: none;
+    color: var(--page-foreground-color);
+}
+
+/* Wide figures scroll instead of being cut on small screens. */
+div.dotgraph {
+    overflow-x: auto;
+}

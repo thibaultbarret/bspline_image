@@ -24,6 +24,13 @@ JAVADOC_AUTOBRIEF      = NO
 
 GENERATE_HTML          = YES
 GENERATE_TREEVIEW      = YES
+# Theme: doxygen-awesome-css 2.5.0, copied in docs/doxygen-awesome (MIT licence).
+HTML_EXTRA_STYLESHEET  = "@PROJECT_SOURCE_DIR@/docs/doxygen-awesome/doxygen-awesome.css" \
+                         "@PROJECT_SOURCE_DIR@/docs/doxygen-awesome/doxygen-awesome-sidebar-only.css" \
+                         "@PROJECT_SOURCE_DIR@/docs/doxygen_custom.css"
+HTML_COLORSTYLE        = LIGHT
+DISABLE_INDEX          = NO
+FULL_SIDEBAR           = NO
 GENERATE_TAGFILE       = "@CMAKE_BINARY_DIR@/docs/bsi.tag"
 GENERATE_LATEX         = NO
 USE_MATHJAX            = YES
@@ -38,7 +45,6 @@ DOTFILE_DIRS           = "@PROJECT_SOURCE_DIR@/docs/figures"
 # briefs in plain text, and the formulas below them.
 CALL_GRAPH             = YES
 CALLER_GRAPH           = YES
-INTERACTIVE_SVG        = YES
 
 QUIET                  = YES
 WARNINGS               = YES
