@@ -373,3 +373,26 @@ Without `-march=native`:
 - The last bits of the results change. Against an extended-precision evaluation of the same
   coefficients, over 200,000 positions at degrees 3, 5 and 7, the errors stay at the same level.
 - Not measured with MSVC or on ARM.
+
+With several threads, `double`, `-march=native`, Apple clang 21, 4,000,000 points on a 2048x2048
+image (ns/point before -> after, both versions alternated, minimum of 3 runs of 7 passes):
+
+| degree | method | 1 thread | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|---|
+| 3 | values | 11.3 -> 10.1 | 5.7 -> 5.1 | 3.0 -> 2.7 | 1.8 -> 1.7 | 1.6 -> 1.6 |
+| 3 | values + gradients | 14.8 -> 12.8 | 7.3 -> 6.3 | 3.7 -> 3.5 | 2.8 -> 2.8 | 3.1 -> 3.1 |
+| 3 | + Hessians | 17.0 -> 14.3 | 8.7 -> 7.5 | 5.1 -> 4.8 | 5.0 -> 5.0 | 5.4 -> 5.3 |
+| 5 | values | 16.6 -> 13.9 | 8.4 -> 7.1 | 4.7 -> 4.0 | 2.8 -> 2.3 | 2.4 -> 1.9 |
+| 5 | values + gradients | 22.1 -> 17.9 | 11.1 -> 9.3 | 6.2 -> 5.1 | 3.7 -> 3.2 | 3.3 -> 3.1 |
+| 5 | + Hessians | 34.4 -> 24.4 | 18.1 -> 12.5 | 9.8 -> 6.8 | 5.9 -> 5.1 | 5.5 -> 5.4 |
+| 7 | values | 26.0 -> 18.8 | 13.1 -> 9.6 | 7.5 -> 5.3 | 4.3 -> 3.0 | 3.9 -> 2.7 |
+| 7 | values + gradients | 38.8 -> 24.7 | 20.4 -> 12.8 | 11.1 -> 6.9 | 6.4 -> 4.1 | 6.1 -> 3.9 |
+| 7 | + Hessians | 86.7 -> 41.0 | 44.6 -> 21.5 | 23.8 -> 11.3 | 13.4 -> 6.7 | 11.0 -> 6.3 |
+
+- The gain adds to that of the threads until about 5 ns/point with Hessians, whatever the degree:
+  eight arrays are then read or written, and the memory bandwidth is the likely limit (not measured
+  directly). At degree 3 almost nothing is left of the gain with 8 threads.
+- With GCC 16 and 8 threads, the gain is 1.25 to 1.42 times at degree 5, 1.5 to 2.8 times at degree
+  7, and 3 to 7 % at degree 3.
+- On 65,536 points with 8 threads the gain is mostly 1.1 to 1.6 times, with more noise; one case is
+  11 % slower (gradients at degree 3 with GCC 16).
